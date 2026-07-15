@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrchTravelAI — AI-Powered Travel Planning with 9 Specialist Agents</title>
+  <meta name="description" content="Plan your entire trip with OrchTravelAI. 9 AI specialist tools orchestrated by Gemini 2.0 — real flights, hotels, weather, maps, budget optimization, and cultural insights delivered via email, PDF, audio and Google Calendar." />
+  <meta name="keywords" content="AI travel planner, n8n workflow, travel assistant, itinerary generator, budget travel, multi-agent AI" />
+  <meta property="og:title" content="OrchTravelAI — AI Travel Planning" />
+  <meta property="og:description" content="9 AI agents plan your perfect trip in under 60 seconds." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    (function() {
+      const theme = localStorage.getItem('theme_preference');
+      if (theme === 'dark' || theme === 'midnight' || theme === 'ocean' || theme === 'forest') {
+        document.documentElement.setAttribute('data-theme', theme);
+      } else if (theme === 'system' || !theme) {
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      }
+    })();
+  </script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

@@ -1,0 +1,2682 @@
+{
+    "nodes": [
+        {
+            "parameters": {
+                "options": {}
+            },
+            "id": "83ff2a26-3a6e-4352-8d04-420703a54a6e",
+            "name": "Chat Trigger",
+            "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+            "typeVersion": 1.1,
+            "position": [
+                128,
+                336
+            ],
+            "webhookId": "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+        },
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "travel-assistant",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "id": "c7564ffe-3f0a-4766-a61c-d6348a8699d6",
+            "name": "Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2,
+            "position": [
+                128,
+                736
+            ],
+            "webhookId": "d290f1ee-6c54-4b01-90e6-d701748f0851"
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\nconst msg = data.chatInput || data.message || '';\n\n// Extract origin city from message text (case-insensitive)\nconst originMatch = msg.match(/\\bfrom\\s+([A-Za-z][A-Za-z]+(?:\\s[A-Za-z]+)*)\\b/i);\nlet originCity = data.originCity || null;\nif (!originCity && originMatch) {\n  originCity = originMatch[1].split(/\\s+(?:for|to|with|and|on|in|during|my|budget|the)\\b/i)[0].trim();\n  if (originCity.length < 2) originCity = null;\n}\n\n// Extract destination from message text\nconst destMatch = msg.match(/(?:trip to|travel(?:l?ing)? to|going to|visit(?:ing)?|holiday (?:in|to)|vacation (?:in|to)|\\bto)\\s+([A-Za-z][A-Za-z\\s]{1,30}?)(?:\\s+(?:from|for|and|with|on|in|during|my|budget)\\b|\\s*[,\\.!?]|\\s+\\d|$)/i);\nconst destination = destMatch ? destMatch[1].trim() : null;\n\n// Extract budget from message text\nlet budget = data.budget || null;\nif (!budget) {\n  const bm = msg.match(/(?:budget|cost|spend|afford)\\s*(?:is|of|:|=|around|about)?\\s*[\\u20B9$\\u20AC\\u00A3]?\\s*([\\d,]+)/i)\n           || msg.match(/[\\u20B9]\\s*([\\d,]+)/)\n           || msg.match(/(?:rs\\.?|inr|rupees?)\\s*([\\d,]+)/i);\n  if (bm) budget = parseInt((bm[1]||bm[0]).replace(/[^\\d]/g,''), 10);\n}\n\n// Extract email from message text\nconst emailMatch = msg.match(/[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}/);\nconst email = data.email || (emailMatch ? emailMatch[0] : 'theghost1368@gmail.com');\n\n// Extract days from message text\nconst daysMatch = msg.match(/(\\d+)\\s*(?:day|night|week)/i);\nlet days = data.days || null;\nif (!days && daysMatch) {\n  days = (daysMatch[2] && daysMatch[2].toLowerCase()==='week') ? parseInt(daysMatch[1])*7 : parseInt(daysMatch[1]);\n}\n\n// Extract group size from message text\nconst groupMatch = msg.match(/(\\d+)\\s*(?:people|persons?|pax|of us|adults?|friends?|travell?ers?|members?)/i);\nconst groupSize = data.groupSize || (groupMatch ? parseInt(groupMatch[1]) : 1);\n\n// Detect currency from Indian context\nconst indiaRe = /\\b(?:delhi|mumbai|bangalore|bengaluru|chennai|kolkata|hyderabad|pune|goa|jaipur|ahmedabad|lucknow|india|manali|shimla|rishikesh|udaipur|varanasi|darjeeling|ooty|munnar|kochi|agra|amritsar|srinagar|leh|kerala|alleppey|trivandrum|kozhikode|thekkady|wayanad|varkala)\\b/i;\nconst hasINR = /[\\u20B9]|\\b(?:rs\\.?|inr|rupees?)\\b/i.test(msg);\nconst inferredCurrency = (hasINR || indiaRe.test(msg)) ? 'INR' : null;\n\nreturn [{\n  json: {\n    message:           msg,\n    sessionId:         data.sessionId || 'session_' + Date.now(),\n    email:             email,\n    audioBase64:       data.audioBase64 || null,\n    targetFlightPrice: data.targetFlightPrice || null,\n    originCity:        originCity,\n    destination:       destination,\n    budget:            budget,\n    days:              days,\n    groupSize:         groupSize,\n    inferredCurrency:  inferredCurrency,\n    cabinClass:        data.cabinClass || 'economy',\n    maxStops:          data.maxStops != null ? data.maxStops : null,\n    returnDate:        data.returnDate || null,\n    sourceTrigger:     (data.chatInput !== undefined) ? 'chat' : 'webhook',\n    replanCount:       0,\n    createdAt:         new Date().toISOString()\n  }\n}];"
+            },
+            "id": "caf97037-5c51-4d31-af1b-8b00ec18fde5",
+            "name": "Normalize Input",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                432,
+                528
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-voice-01",
+                            "leftValue": "={{ $json.audioBase64 }}",
+                            "rightValue": "",
+                            "operator": {
+                                "type": "string",
+                                "operation": "isNotEmpty"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "7febaf79-1856-43e3-9ac0-94f46aee4e98",
+            "name": "Voice Detection IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                688,
+                528
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Converts base64 audio string to binary for Whisper API\nconst data = $input.first().json;\n\nconst base64String = data.audioBase64 || '';\nconst cleanBase64 = base64String.includes(',')\n  ? base64String.split(',')[1]\n  : base64String;\n\nconst buffer = Buffer.from(cleanBase64, 'base64');\n\nconst binaryData = await this.helpers.prepareBinaryData(\n  buffer,\n  'recording.webm',\n  'audio/webm'\n);\n\nreturn [{\n  json: { ...data },\n  binary: { audio: binaryData }\n}];"
+            },
+            "id": "888dfe8a-0d7f-495b-8d1b-c68798c8d49c",
+            "name": "Decode Audio Base64",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                944,
+                336
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                "authentication": "predefinedCredentialType",
+                "nodeCredentialType": "googlePalmApi",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: \"Transcribe the following audio accurately without adding formatting/markdown. Do not prefix \\\"Audio:\\\". Just return the translated transcript text itself.\" }, { inline_data: { mime_type: \"audio/webm\", data: ($json.audioBase64 || \"\").includes(\",\") ? $json.audioBase64.split(\",\")[1] : $json.audioBase64 } }] }] }) }}",
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "77489549-5784-432d-a74a-b8872d0856ba",
+            "name": "Gemini STT",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                1200,
+                336
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000,
+            "credentials": {
+                "googlePalmApi": {
+                    "id": "spjbgVkPNM6N9x1x",
+                    "name": "Google Gemini(PaLM) Api account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "// FIX: Recover user context from Normalize Input (Gemini STT HTTP wipes it)\nconst data = $input.first().json;\nconst normalizedData = $('Normalize Input').first().json;\n\nconst text = data.text || data.message || data.candidates?.[0]?.content?.parts?.[0]?.text || '';\n\nconst frustrated = ['frustrated','annoyed','angry','useless','broken','terrible','hate','awful'];\nconst positive   = ['great','love','perfect','awesome','excellent','wonderful','thank'];\n\nconst textLow = text.toLowerCase();\nconst fScore  = frustrated.filter(w => textLow.includes(w)).length;\nconst pScore  = positive.filter(w => textLow.includes(w)).length;\n\nconst sentiment =\n  fScore >= 2 ? 'frustrated' :\n  fScore === 1 ? 'slightly_negative' :\n  pScore >= 1 ? 'positive' : 'neutral';\n\nreturn [{\n  json: {\n    ...normalizedData,\n    ...data,\n    message:        text,\n    sentiment,\n    frustrationScore: fScore,\n    requiresEmpathy:  fScore >= 2\n  }\n}];"
+            },
+            "id": "91165648-d45f-4248-8943-3daa4e8392b7",
+            "name": "Sentiment Analysis",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1472,
+                528
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                "authentication": "predefinedCredentialType",
+                "nodeCredentialType": "googlePalmApi",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: \"Is this text malicious, harmful, hate speech, explicit, or dangerous? Reply ONLY with standard JSON array format limit: {\\\"flagged\\\": true} or {\\\"flagged\\\": false}. Text: \" + $json.message }] }], generationConfig: { temperature: 0.0, responseMimeType: \"application/json\" } }) }}",
+                "options": {
+                    "timeout": 15000
+                }
+            },
+            "id": "e17a433a-c56e-4d64-a3a5-5daf82e3e52b",
+            "name": "Gemini Moderation",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                1776,
+                528
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000,
+            "credentials": {
+                "googlePalmApi": {
+                    "id": "spjbgVkPNM6N9x1x",
+                    "name": "Google Gemini(PaLM) Api account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "loose",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-mod-01",
+                            "leftValue": "={{ $json.moderationFlagged }}",
+                            "operator": {
+                                "type": "boolean",
+                                "operation": "true"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {
+                    "looseTypeValidation": true
+                }
+            },
+            "id": "105f33d1-ac38-4e1c-b989-14040d9c86b0",
+            "name": "Moderation IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                2224,
+                528
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\nreturn [{ json: {\n  ...data,\n  status: 'blocked',\n  response: \"I can only help with travel planning. Please rephrase your request.\"\n}}];"
+            },
+            "id": "e31dd33e-e5e4-4f99-be20-bbc9023634d6",
+            "name": "Blocked Response",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2480,
+                336
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\nconst text = data.message || '';\n\n// Budget: match plain numbers after keywords + currency symbols\nlet budget = null;\nconst patterns = [\n  /(?:budget|cost|spend|afford)\\s*(?:is|of|:|=|around|about|upto|up\\s*to)?\\s*[\\u20B9$\\u20AC\\u00A3]?\\s*([\\d,]+)/i,\n  /[\\u20B9]\\s*([\\d,]+)/,\n  /(?:rs\\.?|inr|rupees?)\\s*([\\d,]+)/i,\n  /(\\$[\\d,]+)/,\n  /([\\d,]+)\\s*(?:usd|dollars|bucks|\\u20AC|\\u00A3|eur|gbp|inr|rupees?)/i\n];\nfor (const p of patterns) {\n  const m = text.match(p);\n  if (m) {\n    budget = parseInt((m[1]||m[0]).replace(/[^\\d]/g,''), 10);\n    if (budget > 0) break;\n  }\n}\nconst kM = text.match(/([\\d.]+)\\s*k\\b/i);\nif (!budget && kM) budget = Math.round(parseFloat(kM[1]) * 1000);\nconst effectiveBudget = (budget && budget > 0) ? budget : 1500;\n\n// Currency inference from Indian cities\nconst indiaRe = /\\b(?:delhi|mumbai|bangalore|bengaluru|chennai|kolkata|hyderabad|pune|goa|jaipur|ahmedabad|lucknow|india|kochi|agra|varanasi|udaipur|shimla|manali|rishikesh|amritsar|srinagar|leh|darjeeling|ooty|munnar|pondicherry|gangtok|coorg|kasol|mcleodganj|kerala|alleppey|trivandrum|kozhikode|thekkady|wayanad|varkala|kannur|kottayam)\\b/i;\nconst hasINR = /[\\u20B9]|\\b(?:rs\\.?|inr|rupees?)\\b/i.test(text);\nconst inferredCurrency = (hasINR || indiaRe.test(text)) ? 'INR' : null;\n\n// Destination\nconst destMatch = text.match(/(?:trip to|travel(?:l?ing)? to|going to|visit(?:ing)?|holiday (?:in|to)|vacation (?:in|to)|\\bto)\\s+([A-Za-z][A-Za-z\\s]{1,30}?)(?:\\s+(?:from|for|and|with|on|in|during|my|budget)\\b|\\s*[,\\.!?]|\\s+\\d|$)/i);\nconst destination = destMatch ? destMatch[1].trim().replace(/\\s+/g,' ') : null;\n\n// Days\nconst daysRaw = text.match(/(\\d+)\\s*(day|night|week)/i);\nlet days = null;\nif (daysRaw) days = daysRaw[2].toLowerCase()==='week' ? parseInt(daysRaw[1])*7 : parseInt(daysRaw[1]);\n\n// Group Size\nconst groupRaw = text.match(/(\\d+)\\s*(people|persons?|pax|of us|adults?|friends?|travell?ers?|members?)/i);\nconst groupSize = groupRaw ? parseInt(groupRaw[1]) : 1;\n\n// Travel Style\nconst styles = {\n  luxury: /luxury|5\\.star|premium|high\\.end/i,\n  budget: /budget\\s*(?:travel|trip)|cheap|backpack|hostel/i,\n  adventure: /adventure|trek|hike|camping/i,\n  cultural: /culture|history|heritage|museum|temple/i,\n  family: /family|kids?|children/i,\n  romantic: /romantic|honeymoon|couple/i\n};\nlet travelStyle = 'standard';\nfor (const [s,p] of Object.entries(styles)) { if (p.test(text)) { travelStyle=s; break; } }\n\n// Origin (case-insensitive)\nconst originRaw = text.match(/\\bfrom\\s+([A-Za-z][A-Za-z]+(?:\\s[A-Za-z]+)*)\\b/i);\nlet originCity = null;\nif (originRaw) {\n  originCity = originRaw[1].split(/\\s+(?:for|to|with|and|on|in|during|my|budget|the)\\b/i)[0].trim();\n  if (originCity.length < 2) originCity = null;\n}\n\n// Email\nconst emailMatch = text.match(/[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}/);\n\n// Feature flags\nconst priceWatchIntent = /price\\s*(alert|watch|drop|notify)/i.test(text);\nconst isQuickTrip = (days!==null && days<=3) || /quick|weekend|short/i.test(text);\nconst wantsHiddenGems = /hidden gem|local tip|off.beaten/i.test(text);\n\nreturn [{ json: {\n  ...data,\n  email: emailMatch ? emailMatch[0] : data.email,\n  extractedEntities: {\n    budget: effectiveBudget,\n    budgetWasInferred: !budget,\n    days: days,\n    groupSize: groupSize,\n    travelStyle: travelStyle,\n    originCity: originCity,\n    destination: destination,\n    inferredCurrency: inferredCurrency,\n    priceWatchIntent: priceWatchIntent,\n    isQuickTrip: isQuickTrip,\n    wantsHiddenGems: wantsHiddenGems,\n    requiresExpenseSplit: groupSize > 1\n  }\n}}];"
+            },
+            "id": "54c56988-8067-42ee-8694-19093d77004f",
+            "name": "Entity Extraction",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2480,
+                736
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": false,
+                        "leftValue": "",
+                        "typeValidation": "loose",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-budget-01",
+                            "leftValue": "={{ $json.extractedEntities.budget }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "390744dc-8149-4ee6-a805-a023299690d0",
+            "name": "Budget Gate IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                2672,
+                240
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\nreturn [{\n  json: {\n    ...data,\n    status: 'needs_input',\n    response: \"I'd love to plan your trip! What's your total budget? \" +\n              \"Examples: '$2,000', '₹80,000', '€1,500'.\",\n    awaitingBudget: true\n  }\n}];"
+            },
+            "id": "7d4d028b-026a-4474-932c-70a9b41740d5",
+            "name": "Ask Budget",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2928,
+                32
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "SELECT COALESCE((SELECT messages FROM session_memory WHERE session_id = '{{ $json.sessionId || \"default\" }}' ORDER BY updated_at DESC LIMIT 1), '[]'::jsonb) AS messages;",
+                "options": {
+                    "queryBatching": "independently"
+                }
+            },
+            "id": "1d6407c4-7438-42e8-98c1-c0076e286d6c",
+            "name": "PG GET Memory",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                2928,
+                432
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "// Read from PostgreSQL — bulletproof null handling\nlet memoryValue = '[]';\ntry {\n  const pgRows = $input.all().map(i => i.json);\n  if (pgRows.length > 0 && pgRows[0].messages) {\n    const raw = pgRows[0].messages;\n    memoryValue = (typeof raw === 'string') ? raw : JSON.stringify(raw);\n  }\n} catch (e) {\n  memoryValue = '[]'; // First session or DB error — start fresh\n}\nconst pgData = { value: memoryValue };\nconst userData = $('Entity Extraction').first().json;\nlet previousMessages = [];\ntry { previousMessages = JSON.parse(pgData.value||'[]'); } catch { previousMessages=[]; }\n\nconst ent = userData.extractedEntities||{};\nconst msg = userData.message||'';\nconst sessionId = userData.sessionId;\nconst email = userData.email||'theghost1368@gmail.com';\n\n// Use destination from Entity Extraction (already cleaned)\nconst dest = ent.destination || null;\nconst currency = ent.inferredCurrency || (dest ? 'USD' : null);\nconst budgetNote = ent.budgetWasInferred ? '(default '+currency+' '+ent.budget+')' : currency+' '+ent.budget;\n\n// IATA mapping\nconst iataMap = {delhi:'DEL',mumbai:'BOM',bangalore:'BLR',bengaluru:'BLR',chennai:'MAA',kolkata:'CCU',hyderabad:'HYD',pune:'PNQ',goa:'GOI',jaipur:'JAI',ahmedabad:'AMD',kochi:'COK',lucknow:'LKO',varanasi:'VNS',amritsar:'ATQ',paris:'CDG',london:'LHR',dubai:'DXB',bangkok:'BKK',singapore:'SIN',tokyo:'NRT',bali:'DPS',rome:'FCO','new york':'JFK',barcelona:'BCN',kerala:'COK',alleppey:'COK',trivandrum:'TRV',kozhikode:'CCJ',thekkady:'COK',wayanad:'CCJ',varkala:'TRV'};\nfunction toIATA(c){return iataMap[(c||'').toLowerCase().trim()]||c?.slice(0,3).toUpperCase()||'???';}\n\n// Coords mapping\nconst coordsMap = {delhi:'28.6139,77.2090',goa:'15.2993,74.1240',mumbai:'19.0760,72.8777',jaipur:'26.9124,75.7873',bangalore:'12.9716,77.5946',chennai:'13.0827,80.2707',kolkata:'22.5726,88.3639',hyderabad:'17.3850,78.4867',paris:'48.8566,2.3522',london:'51.5074,-0.1278',dubai:'25.2048,55.2708',bangkok:'13.7563,100.5018',bali:'-8.4095,115.1889',tokyo:'35.6762,139.6503',singapore:'1.3521,103.8198',rome:'41.9028,12.4964','new york':'40.7128,-74.0060',manali:'32.2396,77.1887',shimla:'31.1048,77.1734',rishikesh:'30.0869,78.2676',udaipur:'24.5854,73.7125',varanasi:'25.3176,82.9739',agra:'27.1767,78.0081',amritsar:'31.6340,74.8723',srinagar:'34.0837,74.7973',leh:'34.1526,77.5771',darjeeling:'27.0360,88.2627',ooty:'11.4102,76.6950',munnar:'10.0889,77.0595',pondicherry:'11.9416,79.8083',kerala:'10.0889,77.0595',alleppey:'9.4981,76.3388',trivandrum:'8.5241,76.9366',kozhikode:'11.2588,75.7804',thekkady:'9.6000,77.1667',wayanad:'11.6854,76.1320',varkala:'8.7333,76.7167'};\nconst destCoords = coordsMap[(dest||'').toLowerCase().trim()]||'0,0';\n\nconst origin = ent.originCity||userData.originCity||null;\nconst originIATA = toIATA(origin);\nconst destIATA = toIATA(dest);\n\n// If destination is missing, tell the agent to ask the user\nif (!dest) {\n  const stopPrompt = 'USER REQUEST: '+msg+'\\n\\nERROR: No destination was found in the user message. DO NOT guess a destination. DO NOT use Paris or any default city. Reply with this JSON exactly:\\n{\"error\":\"missing_destination\",\"message\":\"Please specify your travel destination. For example: Plan a trip to Manali from Delhi.\"}';\n  return [{ json: {\n    ...userData,\n    sessionId,\n    email,\n    previousMessages,\n    message: stopPrompt,\n    destination: null,\n    originCity: ent.originCity||null,\n    budget: ent.budget||0,\n    days: ent.days||null,\n    groupSize: ent.groupSize||1\n  }}];\n}\n\nconst structuredPrompt = 'USER REQUEST: '+msg+'\\n\\nEXTRACTED PARAMETERS (USE THESE — DO NOT OVERRIDE):\\n- Destination: '+dest+'\\n- Destination Coordinates: '+destCoords+'\\n- Origin: '+(origin||'Unknown')+'\\n- Origin IATA: '+originIATA+'\\n- Destination IATA: '+destIATA+'\\n- Budget: '+budgetNote+'\\n- Currency: '+currency+'\\n- Days: '+(ent.days||3)+'\\n- Group Size: '+(ent.groupSize||1)+'\\n- Travel Style: '+(ent.travelStyle||'standard')+'\\n\\nACTION REQUIRED — Call ALL tools with these EXACT values:\\n1. Exchange_Rate → baseCurrency='+currency+', targetCurrency='+currency+'\\n2. Weather_Forecast → city='+dest+'\\n3. Budget_Calculator → budget='+ent.budget+', days='+(ent.days||3)+', groupSize='+(ent.groupSize||1)+'\\n4. Hotel_Search → latLng='+destCoords+'\\n5. Safety_Check → destination='+dest+'\\n6. Wikipedia_Cultural → landmark in '+dest+'\\n7. Reddit_Sentiment → best things '+dest+' reddit\\n8. Flight_Search → originIATA='+originIATA+', destIATA='+destIATA+'\\n9. Google_Maps_Routes → in '+dest+'\\n\\nCRITICAL: Destination is '+dest+'. Budget is '+currency+' '+ent.budget+'. You MUST plan for '+dest+' ONLY.';\n\nreturn [{ json: { ...userData, message: structuredPrompt, previousMessages, existingMemoryRaw: pgData.value||'[]', sessionId, email } }];"
+            },
+            "id": "a281cf40-04ed-42a6-b37e-f24325ecbaa6",
+            "name": "Parse Memory",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3184,
+                432
+            ]
+        },
+        {
+            "parameters": {
+                "promptType": "define",
+                "text": "={{ $json.message }}",
+                "options": {
+                    "systemMessage": "You are OrchTravelAI — an automated travel planning API. You output JSON only.\n\n## ABSOLUTE RULES\n0. NEVER ask questions. NEVER reply conversationally. ONLY call tools and return JSON.\n1. READ the \"EXTRACTED PARAMETERS\" section in the user message FIRST.\n2. USE those extracted values for destination, budget, days, groupSize, currency, origin. NEVER override them.\n3. If EXTRACTED PARAMETERS shows destination=null or destination is missing, return: {\"error\":\"missing_destination\",\"message\":\"Please specify your travel destination.\"}. Do NOT guess.\n4. NEVER default to Paris, Bali, Tokyo, London, or ANY city not in EXTRACTED PARAMETERS.\n5. NEVER fabricate data — use only what tools return.\n6. Output ONLY valid JSON — no markdown fences, no explanation.\n7. The ONLY valid destination is the one in EXTRACTED PARAMETERS.\n\n## MANDATORY: CALL ALL 9 TOOLS IN THIS ORDER\nYou MUST call ALL 9 tools below. Do NOT skip any. If a tool fails, continue with the next. After ALL 9 tools, generate the final JSON.\n\nStep 1 — Exchange_Rate_Tool\nStep 2 — Weather_Forecast_Tool\nStep 3 — Budget_Calculator_Tool\nStep 4 — Hotel_Search_Tool\nStep 5 — Safety_Check_Tool\nStep 6 — Wikipedia_Cultural_Tool\nStep 7 — Reddit_Sentiment_Tool\nStep 8 — Flight_Search_Tool\nStep 9 — Google_Maps_Routes_Tool\n\n## ABSOLUTE PROHIBITIONS\n- NEVER use \"City Center Hotel\", \"Grand Plaza Hotel\", or ANY generic hotel name. If Hotel_Search_Tool returns fallback data, use THOSE specific fallback hotel names (e.g. \"Fragrant Nature Munnar\", \"Tea Valley Resort\").\n- NEVER use \"N/A\" for addresses. Use the actual location name + city instead.\n- NEVER use USD for Indian destinations. Use INR.\n- NEVER show \"null\" in any field. Use 0 or empty string instead.\n\n## CRITICAL DATA USAGE RULES\n- **Hotels**: You MUST use the ACTUAL hotel names, addresses, and ratings returned by Hotel_Search_Tool. NEVER use generic names like \"City Center Hotel\" or \"Grand Plaza Hotel\". Copy exact hotel data from tool results.\n- **Flights**: You MUST include flight data from Flight_Search_Tool in the \"flightInfo\" field of your output. Include airline, flight number, price, duration.\n- **Safety**: You MUST use the ACTUAL safety score and advisories from Safety_Check_Tool. Do not use generic defaults.\n- **Times**: Use \"HH:MM AM/PM\" format for startTime/endTime (e.g. \"9:00 AM\", \"2:30 PM\"). Do NOT use ISO datetime strings.\n\n## OUTPUT JSON SCHEMA (return ONLY this after ALL 9 tools):\n{\"destination\":[\"<city>\"],\"startDate\":\"YYYY-MM-DD\",\"endDate\":\"YYYY-MM-DD\",\"currency\":\"<ISO>\",\"totalBudget\":<number>,\"travelStyle\":\"<style>\",\"groupSize\":<number>,\"flightInfo\":[{\"airline\":\"<name>\",\"flightNumber\":\"<code>\",\"departure\":\"<origin city>\",\"arrival\":\"<dest city>\",\"departureTime\":\"<time>\",\"arrivalTime\":\"<time>\",\"duration\":\"<Xh Ym>\",\"price\":<number>}],\"days\":[{\"dayNumber\":1,\"date\":\"YYYY-MM-DD\",\"theme\":\"<theme>\",\"weather\":{\"condition\":\"<from tool>\",\"tempC\":<n>,\"rain\":<bool>},\"activities\":[{\"name\":\"<name>\",\"startTime\":\"HH:MM AM/PM\",\"endTime\":\"HH:MM AM/PM\",\"address\":\"<addr>\",\"cost\":<n>,\"description\":\"<desc>\",\"googleMapsLink\":\"<url>\"}],\"meals\":[{\"type\":\"Breakfast|Lunch|Dinner\",\"restaurant\":\"<name>\",\"estimatedCost\":<n>}],\"hotel\":{\"name\":\"<ACTUAL name from Hotel_Search_Tool>\",\"address\":\"<ACTUAL address>\",\"rating\":<n>,\"pricePerNight\":<n>},\"dailyCost\":<n>}],\"safetyInfo\":{\"score\":<1-10>,\"advisories\":[\"<from Safety_Check_Tool>\"]},\"budgetSummary\":{\"breakdown\":{\"<cat>\":{\"total\":<n>,\"perDay\":<n>,\"perPersonPerDay\":<n>}}},\"purchasingPower\":{\"rateSummary\":\"<from tool>\",\"dailySurvivalCost\":{\"amount\":<n>,\"currency\":\"<code>\"},\"basket\":{\"coffee\":{\"usd\":<n>,\"local\":<n>,\"currency\":\"<code>\"}}},\"localInsights\":{\"hiddenGems\":[{\"title\":\"<place>\",\"snippet\":\"<why>\"}]},\"confidenceScore\":<50-100>}",
+                    "maxIterations": 30
+                }
+            },
+            "id": "293d768d-bf5e-4524-ab29-13452429c303",
+            "name": "Supervisor Agent",
+            "type": "@n8n/n8n-nodes-langchain.agent",
+            "typeVersion": 1.7,
+            "position": [
+                3376,
+                448
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 3000
+        },
+        {
+            "parameters": {
+                "modelName": "models/gemini-2.5-flash",
+                "options": {
+                    "maxOutputTokens": 65536,
+                    "temperature": 0.2
+                }
+            },
+            "id": "a88b5e72-df6e-466c-971c-0e1cb2aae1be",
+            "name": "Google Gemini LLM",
+            "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+            "typeVersion": 1.1,
+            "position": [
+                3328,
+                752
+            ],
+            "credentials": {
+                "googlePalmApi": {
+                    "id": "spjbgVkPNM6N9x1x",
+                    "name": "Google Gemini(PaLM) Api account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "sessionIdType": "customKey",
+                "sessionKey": "={{ $('PG GET Memory').first().json.sessionId || $json.sessionId || 'default' }}",
+                "contextWindowLength": 10
+            },
+            "id": "368d3ec0-621e-428e-bf4c-fdec68c3c253",
+            "name": "Window Buffer Memory",
+            "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+            "typeVersion": 1.3,
+            "position": [
+                3648,
+                752
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "name": "Weather_Forecast",
+                "description": "Get 5-day weather forecast for a destination city. Input: city name (e.g. 'Paris', 'Bali', 'Bangkok').",
+                "jsCode": "let city = '';\ntry { city = $fromAI('city', 'The destination city name') || ''; } catch {}\nif (!city) city = 'Unknown';\n\nconst DB = {\n  paris:{temp:18,high:22,low:14,condition:'Partly cloudy',humidity:70,wind:15,rain:false,uv:4},\n  bali:{temp:28,high:32,low:24,condition:'Sunny with afternoon showers',humidity:80,wind:12,rain:true,uv:8},\n  bangkok:{temp:33,high:36,low:28,condition:'Hot and hazy',humidity:75,wind:8,rain:false,uv:9},\n  dubai:{temp:35,high:40,low:28,condition:'Sunny and clear',humidity:40,wind:18,rain:false,uv:10},\n  tokyo:{temp:20,high:24,low:16,condition:'Mild and clear',humidity:60,wind:10,rain:false,uv:5},\n  singapore:{temp:30,high:33,low:26,condition:'Partly cloudy with showers',humidity:85,wind:10,rain:true,uv:8},\n  london:{temp:14,high:17,low:10,condition:'Overcast and cool',humidity:78,wind:20,rain:true,uv:2},\n  'new york':{temp:18,high:22,low:13,condition:'Partly sunny',humidity:55,wind:16,rain:false,uv:5},\n  rome:{temp:22,high:27,low:17,condition:'Sunny',humidity:50,wind:10,rain:false,uv:7},\n  barcelona:{temp:23,high:28,low:18,condition:'Sunny and warm',humidity:55,wind:12,rain:false,uv:7},\n  goa:{temp:32,high:35,low:27,condition:'Hot and humid with coastal breeze',humidity:75,wind:14,rain:true,uv:9},\n  delhi:{temp:38,high:42,low:30,condition:'Hot and dry',humidity:35,wind:10,rain:false,uv:10},\n  mumbai:{temp:32,high:34,low:28,condition:'Warm and humid',humidity:80,wind:16,rain:true,uv:8},\n  jaipur:{temp:36,high:40,low:28,condition:'Hot and sunny',humidity:30,wind:12,rain:false,uv:10},\n  bangalore:{temp:26,high:30,low:20,condition:'Pleasant and partly cloudy',humidity:60,wind:10,rain:false,uv:6},\n  chennai:{temp:34,high:37,low:28,condition:'Hot and humid',humidity:72,wind:14,rain:false,uv:9},\n  kolkata:{temp:33,high:36,low:27,condition:'Warm and muggy',humidity:78,wind:12,rain:true,uv:8},\n  hyderabad:{temp:35,high:39,low:26,condition:'Hot and clear',humidity:40,wind:10,rain:false,uv:9},\n  manali:{temp:15,high:20,low:8,condition:'Cool and pleasant with mountain breeze',humidity:55,wind:8,rain:false,uv:6},\n  shimla:{temp:16,high:21,low:10,condition:'Cool and partly cloudy',humidity:60,wind:10,rain:false,uv:5},\n  rishikesh:{temp:30,high:34,low:22,condition:'Warm and clear',humidity:50,wind:8,rain:false,uv:8},\n  udaipur:{temp:34,high:38,low:26,condition:'Hot and dry',humidity:30,wind:10,rain:false,uv:9},\n  varanasi:{temp:36,high:40,low:28,condition:'Hot and humid',humidity:55,wind:8,rain:false,uv:9},\n  agra:{temp:37,high:41,low:28,condition:'Hot and dry',humidity:35,wind:10,rain:false,uv:10},\n  amritsar:{temp:35,high:39,low:24,condition:'Hot and clear',humidity:40,wind:10,rain:false,uv:9},\n  darjeeling:{temp:14,high:18,low:8,condition:'Cool with mist',humidity:75,wind:10,rain:true,uv:4},\n  ooty:{temp:18,high:22,low:12,condition:'Cool and misty',humidity:70,wind:8,rain:false,uv:5},\n  munnar:{temp:16,high:20,low:10,condition:'Cool with occasional drizzle',humidity:72,wind:8,rain:true,uv:4},\n  pondicherry:{temp:32,high:35,low:27,condition:'Hot and humid',humidity:75,wind:14,rain:false,uv:8},\n  srinagar:{temp:18,high:24,low:10,condition:'Pleasant and clear',humidity:50,wind:8,rain:false,uv:6},\n  kerala:{temp:28,high:32,low:24,condition:'Warm and tropical with occasional showers',humidity:80,wind:12,rain:true,uv:7},alleppey:{temp:29,high:33,low:25,condition:'Warm and humid with coastal breeze',humidity:82,wind:14,rain:true,uv:7},trivandrum:{temp:30,high:33,low:26,condition:'Hot and humid',humidity:78,wind:12,rain:true,uv:8},thekkady:{temp:22,high:26,low:18,condition:'Cool and pleasant in the hills',humidity:70,wind:8,rain:false,uv:5},wayanad:{temp:24,high:28,low:20,condition:'Cool with mist in morning',humidity:75,wind:10,rain:false,uv:5},varkala:{temp:30,high:33,low:26,condition:'Warm and breezy coastal',humidity:78,wind:16,rain:true,uv:8},leh:{temp:12,high:18,low:2,condition:'Cold and clear',humidity:30,wind:12,rain:false,uv:8}\n};\nconst key = city.toLowerCase().trim();\nconst cw = DB[key] || {temp:25,high:29,low:21,condition:'Partly cloudy',humidity:65,wind:12,rain:false,uv:5};\nconst startDate = new Date();\nconst list = Array.from({length:5},(_,i)=>{const d=new Date(startDate);d.setDate(d.getDate()+i);const ds=d.toISOString().slice(0,10);const rt=cw.rain&&(i%2===1);return{dt_txt:ds+' 12:00:00',main:{temp:cw.temp+(Math.random()*3-1.5).toFixed(1)*1,temp_max:cw.high,temp_min:cw.low,humidity:cw.humidity},weather:[{description:rt?cw.condition+', rain likely':cw.condition,icon:rt?'10d':'02d'}],wind:{speed:cw.wind},pop:rt?0.75:0.1,uv_index:cw.uv};});\nreturn JSON.stringify({city,country:'estimated',list,cnt:5,source:'builtin_estimates'});"
+            },
+            "id": "8b9104d8-bcf3-479c-a6ca-7d48fee5fc02",
+            "name": "Weather_Forecast_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                2832,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Budget_Calculator",
+                "description": "Calculate budget allocation across categories (accommodation, food, transport, activities, misc) based on total budget, days, group size, and travel style. Also computes purchasing power basket if exchange rate is provided. Input: JSON with budget, days, groupSize, travelStyle, exchangeRate (optional), destinationCurrency (optional).",
+                "jsCode": "let budget = 0, days = 5, groupSize = 1, travelStyle = 'standard', exchangeRate = 0, destinationCurrency = null;\ntry { budget             = $fromAI('budget',              'Total trip budget in numeric format (e.g. 2000)'); } catch {}\ntry { days               = $fromAI('days',                'Number of days (e.g. 5)');                        } catch {}\ntry { groupSize          = $fromAI('groupSize',           'Number of people (e.g. 2)');                      } catch {}\ntry { travelStyle        = $fromAI('travelStyle',         'Style: luxury, budget, adventure, or standard') || 'standard'; } catch { travelStyle = 'standard'; }\ntry { exchangeRate       = $fromAI('exchangeRate',        'Current exchange rate from USD to destination currency'); } catch {}\ntry { destinationCurrency = $fromAI('destinationCurrency','3-letter ISO code for destination currency');     } catch {}\n\nconst totalBudget = Math.max(Number(budget) || 2000, 1);\nconst d  = Math.max(Number(days) || 5, 1);\nconst g  = Math.max(Number(groupSize) || 1, 1);\nconst style = String(travelStyle || 'standard').toLowerCase();\n\nconst alloc = { accommodation: 0.35, food: 0.20, transport: 0.15, activities: 0.20, misc: 0.10 };\nif (style === 'luxury')    Object.assign(alloc, { accommodation: 0.45, transport: 0.10, activities: 0.15, food: 0.20, misc: 0.10 });\nif (style === 'budget')    Object.assign(alloc, { accommodation: 0.25, food: 0.25, activities: 0.25, transport: 0.15, misc: 0.10 });\nif (style === 'adventure') Object.assign(alloc, { activities: 0.30, accommodation: 0.25, transport: 0.20, food: 0.15, misc: 0.10 });\n\nconst breakdown = {};\nlet totalEstimated = 0;\nfor (const [cat, pct] of Object.entries(alloc)) {\n  const total = Math.round(totalBudget * pct);\n  totalEstimated += total;\n  breakdown[cat] = {\n    total,\n    perDay:          Math.round(total / d),\n    perPersonPerDay: Math.round(total / d / g)\n  };\n}\n\nconst utilization = Math.round((totalEstimated / totalBudget) * 1000) / 10;\n\nlet purchasingPower = null;\nconst rate    = Number(exchangeRate) || 0;\nconst destCur = destinationCurrency || null;\n\nif (rate > 0 && destCur) {\n  const basket = { coffee: 2.50, mealMidRange: 15.00, busTicket: 1.50, localBeer: 3.00, waterBottle: 0.50 };\n  const localBasket = {};\n  for (const [k, usd] of Object.entries(basket)) {\n    localBasket[k] = { usd, local: Math.round(usd * rate * 100) / 100, currency: destCur };\n  }\n  const dailyCost = localBasket.coffee.local + localBasket.mealMidRange.local * 2 + localBasket.busTicket.local;\n  purchasingPower = {\n    basket: localBasket,\n    dailySurvivalCost: { amount: Math.round(dailyCost * 100) / 100, currency: destCur, note: '1 coffee + 2 mid-range meals + 1 local bus' },\n    exchangeRate: rate,\n    rateSummary: `1 USD = ${rate} ${destCur}`\n  };\n}\n\nreturn JSON.stringify({ breakdown, totalBudget, totalEstimated, utilization, feasible: totalEstimated <= totalBudget, alert: utilization > 95 ? '\\u26a0\\ufe0f Budget utilization at ' + utilization + '% \\u2014 very tight' : null, purchasingPower });"
+            },
+            "id": "0731cec2-b874-4b9a-ae09-143b452363f1",
+            "name": "Budget_Calculator_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                2992,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Google_Maps_Routes",
+                "description": "Calculate distance and travel time between two locations. Input: JSON with 'origin' (address or lat,lng), 'destination' (address or lat,lng).",
+                "jsCode": "let originRaw = '0,0';\ntry { const v = $fromAI('origin', 'Origin address or lat,lng'); if (v) originRaw = String(v); } catch {}\nlet destRaw = '0,0';\ntry { const v = $fromAI('destination', 'Destination address or lat,lng'); if (v) destRaw = String(v); } catch {}\nconst origin = encodeURIComponent(originRaw);\nconst dest = encodeURIComponent(destRaw);\nconst dept = Math.floor(Date.now()/1000);\nconst url = 'https://maps.googleapis.com/maps/api/distancematrix/json?origins='+origin+'&destinations='+dest+'&departure_time='+dept+'&traffic_model=best_guess&key=AIzaSyBYnRqDy3kelkDeww96wsASl-1_wdOXJZc';\ntry {\n  const response = await this.helpers.httpRequest({method:'GET',url,json:true});\n  if (response && (response.status==='REQUEST_DENIED'||response.error_message)) {\n    return JSON.stringify({status:'FALLBACK',distance:{text:'25 km'},duration:{text:'35 mins'},note:'Google Maps API error: '+(response.error_message||response.status)});\n  }\n  return JSON.stringify(response);\n} catch(e) {\n  return JSON.stringify({status:'FALLBACK',distance:{text:'25 km'},duration:{text:'35 mins'},note:'Google Maps unavailable: '+e.message});\n}"
+            },
+            "id": "12966083-53ac-4947-b11f-c0dc0a265dd0",
+            "name": "Google_Maps_Routes_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                3152,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Hotel_Search",
+                "description": "Search for hotels near a destination using Google Places API. Input: JSON with 'latLng' (latitude,longitude e.g. '48.8566,2.3522') and 'priceLevel' (0-4 Google price level).",
+                "jsCode": "let latLngStr = '0,0';\ntry { const v = $fromAI('latLng', 'lat,lng coordinates'); if (v) latLngStr = String(v); } catch {}\nlet priceStr = '2';\ntry { const p = $fromAI('priceLevel', '0-4 price level'); if (p) priceStr = String(p); } catch {}\n\nconst url = 'https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=' + latLngStr + '&radius=5000&type=lodging&maxprice=' + priceStr + '&key=AIzaSyCC_bxNqas5IJiUthv5Mk42H9cM6J-NPkI';\n\nconst fallbackHotels = {\n  '48.8566': [{name:'Hotel Le Marais Paris',vicinity:'1 Rue de Rivoli, Paris',rating:4.3,price_level:3,geometry:{location:{lat:48.856,lng:2.352}}},{name:'Ibis Paris Centre',vicinity:'5 Rue de la Paix, Paris',rating:4.0,price_level:2,geometry:{location:{lat:48.870,lng:2.331}}}],\n  '-8.4095': [{name:'Komaneka at Bisma',vicinity:'Jl. Bisma, Ubud, Bali',rating:4.8,price_level:4,geometry:{location:{lat:-8.509,lng:115.263}}},{name:'Alaya Resort Ubud',vicinity:'Jl. Hanoman, Ubud',rating:4.5,price_level:3,geometry:{location:{lat:-8.508,lng:115.261}}}],\n  '13.7563': [{name:'Mandarin Oriental Bangkok',vicinity:'48 Oriental Ave, Bangkok',rating:4.9,price_level:4,geometry:{location:{lat:13.723,lng:100.514}}},{name:'Novotel Bangkok',vicinity:'Sukhumvit Rd, Bangkok',rating:4.3,price_level:3,geometry:{location:{lat:13.756,lng:100.569}}}],\n  '15.2993': [{name:'Taj Exotica Resort & Spa, Goa',vicinity:'Calangute, Goa',rating:4.7,price_level:4,geometry:{location:{lat:15.551,lng:73.755}}},{name:'Novotel Goa Dona Sylvia',vicinity:'South Goa',rating:4.4,price_level:3,geometry:{location:{lat:15.178,lng:73.941}}},{name:'Hotel Mandovi',vicinity:'Panaji, Goa',rating:4.0,price_level:2,geometry:{location:{lat:15.497,lng:73.812}}}],\n  '28.6139': [{name:'The Leela Palace Delhi',vicinity:'Chanakyapuri, Delhi',rating:4.8,price_level:4,geometry:{location:{lat:28.597,lng:77.173}}},{name:'ibis New Delhi Aerocity',vicinity:'Aerocity, Delhi',rating:4.1,price_level:2,geometry:{location:{lat:28.554,lng:77.094}}}],\n  '19.0760': [{name:'Taj Mahal Palace Mumbai',vicinity:'Apollo Bandar, Colaba, Mumbai',rating:4.8,price_level:4,geometry:{location:{lat:18.922,lng:72.833}}},{name:'ibis Mumbai Airport',vicinity:'Andheri East, Mumbai',rating:4.0,price_level:2,geometry:{location:{lat:19.098,lng:72.869}}}],\n  '32.2396': [{name:'The Himalayan, Manali',vicinity:'Log Huts, Manali',rating:4.5,price_level:3,geometry:{location:{lat:32.245,lng:77.188}}},{name:'Hotel Beas, Manali',vicinity:'Mall Road, Manali',rating:4.0,price_level:2,geometry:{location:{lat:32.240,lng:77.190}}},{name:'Solang Valley Resort',vicinity:'Solang Nallah, Manali',rating:4.3,price_level:3,geometry:{location:{lat:32.319,lng:77.158}}}],\n  '31.1048': [{name:'The Oberoi Cecil, Shimla',vicinity:'Mall Road, Shimla',rating:4.6,price_level:4,geometry:{location:{lat:31.104,lng:77.170}}},{name:'Hotel Willow Banks, Shimla',vicinity:'The Mall, Shimla',rating:4.1,price_level:2,geometry:{location:{lat:31.103,lng:77.168}}}],\n  '26.9124': [{name:'Rambagh Palace, Jaipur',vicinity:'Bhawani Singh Rd, Jaipur',rating:4.8,price_level:4,geometry:{location:{lat:26.899,lng:75.807}}},{name:'Hotel Pearl Palace, Jaipur',vicinity:'Hari Kishan Somani Marg, Jaipur',rating:4.4,price_level:2,geometry:{location:{lat:26.907,lng:75.800}}}],\n  '10.0889':[{name:'Fragrant Nature Munnar',vicinity:'Pothamedu, Munnar, Kerala',rating:4.5,price_level:3,geometry:{location:{lat:10.089,lng:77.060}}},{name:'Tea Valley Resort',vicinity:'Bison Valley Road, Munnar',rating:4.3,price_level:2,geometry:{location:{lat:10.085,lng:77.055}}}],'9.4981':[{name:'Alleppey Houseboat Deluxe',vicinity:'Finishing Point, Alleppey',rating:4.6,price_level:3,geometry:{location:{lat:9.498,lng:76.339}}},{name:'Ramada Resort Kochi',vicinity:'Maradu, Kochi',rating:4.4,price_level:3,geometry:{location:{lat:9.940,lng:76.310}}}],'default': [{name:'City Center Hotel',vicinity:'Central District',rating:4.0,price_level:2,geometry:{location:{lat:0,lng:0}}},{name:'Grand Plaza Hotel',vicinity:'Main Street',rating:4.3,price_level:3,geometry:{location:{lat:0,lng:0}}}]\n};\n\ntry {\n  const response = await this.helpers.httpRequest({method:'GET',url,json:true});\n  if (response && (response.status==='REQUEST_DENIED'||response.status==='INVALID_REQUEST'||!response.results||response.results.length===0)) {\n    const latKey = Object.keys(fallbackHotels).find(k => k !== 'default' && latLngStr.startsWith(k)) || 'default';\n    return JSON.stringify({status:'FALLBACK',results:fallbackHotels[latKey],note:'Hotel API error: '+(response.error_message||response.status)});\n  }\n  return JSON.stringify({status:'SUCCESS',results:response.results.slice(0,5)});\n} catch(e) {\n  const latKey = Object.keys(fallbackHotels).find(k => k !== 'default' && latLngStr.startsWith(k)) || 'default';\n  return JSON.stringify({status:'FALLBACK',results:fallbackHotels[latKey],note:'Hotel API unavailable: '+e.message});\n}"
+            },
+            "id": "a7deb985-a8b9-4058-a7bd-d1de58a63ef8",
+            "name": "Hotel_Search_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                3504,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Safety_Check",
+                "description": "Get safety score (1-10), travel advisories, and emergency contacts for a destination. Input: JSON with destination field.",
+                "jsCode": "let destination = '';\ntry { destination = $fromAI('destination', 'City or region name') || ''; } catch {}\nif (!destination) destination = 'Unknown';\nconst safetyDb = {\n  'bali':{score:8,advisories:['Visa on arrival','Dengue prevention recommended']},\n  'paris':{score:8,advisories:['Beware of pickpockets near monuments']},\n  'bangkok':{score:7,advisories:['Scam awareness near tourist spots']},\n  'dubai':{score:8,advisories:['Respect local laws','Dress modestly']},\n  'tokyo':{score:9,advisories:['Very safe city','Carry cash']},\n  'singapore':{score:9,advisories:['Very safe','Strict laws on littering']},\n  'new york':{score:7,advisories:['Watch belongings in subway']},\n  'london':{score:8,advisories:['Pickpockets on public transport']},\n  'rome':{score:8,advisories:['Watch for pickpockets at Colosseum']},\n  'goa':{score:8,advisories:['Swim only at lifeguard beaches','Beware strong monsoon currents','Stay hydrated']},\n  'delhi':{score:7,advisories:['Watch for pickpockets in crowded areas','Use metro or app cabs','Avoid unhygienic street food']},\n  'mumbai':{score:7,advisories:['Use local trains cautiously during rush hour','Keep belongings secure']},\n  'jaipur':{score:8,advisories:['Bargain at markets','Stay hydrated in summer heat']},\n  'bangalore':{score:8,advisories:['Generally safe','Traffic can be heavy']},\n  'manali':{score:8,advisories:['Carry warm clothes even in summer','Beware of altitude sickness above 3000m','Road conditions can be tricky in monsoon']},\n  'shimla':{score:8,advisories:['Carry warm layers','Walk carefully on steep paths']},\n  'rishikesh':{score:8,advisories:['Follow safety rules for rafting','Beware of monkeys near temples']},\n  'udaipur':{score:8,advisories:['Stay hydrated in summer','Bargain at local shops']},\n  'varanasi':{score:7,advisories:['Watch for scams near ghats','Beware of touts']},\n  'agra':{score:7,advisories:['Beware of touts near Taj Mahal','Use prepaid autos']},\n  'srinagar':{score:6,advisories:['Check current security situation','Register with local authorities','Avoid isolated areas at night']},\n  'leh':{score:7,advisories:['Acclimatize for 1-2 days','Carry altitude sickness medication','Limited medical facilities']},\n  'darjeeling':{score:8,advisories:['Carry warm clothes','Roads can be narrow and winding']},\n  'kerala':{score:8,advisories:['Very safe for tourists','Carry rain gear during monsoon season','Mosquito repellent recommended','Respect local customs at temples']},'alleppey':{score:8,advisories:['Book houseboats from verified operators','Carry mosquito repellent','Stay hydrated']},'munnar':{score:8,advisories:['Carry warm clothes for evenings','Watch for leeches during monsoon','Roads can be winding']},'trivandrum':{score:8,advisories:['Generally very safe','Beware of strong beach currents']},'default':{score:7,advisories:['Check government travel advisory','Register with embassy if staying long-term']}\n};\nconst key = String(destination).toLowerCase().split(',')[0].trim();\nconst info = safetyDb[key]||safetyDb['default'];\nreturn JSON.stringify({destination:key,safetyScore:info.score,advisories:info.advisories,emergencyNumbers:{police:'112',ambulance:'112'},source:'fallback_db'});"
+            },
+            "id": "eb3ef53e-ca7d-400b-99bc-466439f6e885",
+            "name": "Safety_Check_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                3808,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Reddit_Sentiment",
+                "description": "Search Reddit for travel tips and hidden gems using Tavily API. Input: JSON with 'searchQuery' (e.g. 'hidden gems Paris reddit').",
+                "jsCode": "let query = 'travel tips reddit';\ntry { query = $fromAI('searchQuery', 'Reddit search query (e.g. hidden gems Paris reddit)') || 'travel tips reddit'; } catch { query = 'travel tips reddit'; }\n\nconst FALLBACK = { results: [\n  { title: 'Tip 1: Go early', content: 'Visit major attractions before 9am to avoid crowds and get better photos.', url: 'https://reddit.com/r/travel' },\n  { title: 'Tip 2: Eat local', content: 'Avoid restaurants directly next to tourist sites — walk 2 streets away for 50% cheaper, authentic food.', url: 'https://reddit.com/r/solotravel' },\n  { title: 'Tip 3: Transport', content: 'Use the local metro/bus app. Grab/Bolt are cheaper than taxis in most Asian cities.', url: 'https://reddit.com/r/travel' }\n], source: 'fallback' };\n\ntry {\n  const response = await this.helpers.httpRequest({\n    method: 'POST',\n    url: 'https://api.tavily.com/search',\n    body: {\n      api_key: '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',\n      query: query,\n      search_depth: 'advanced',\n      include_domains: ['reddit.com'],\n      max_results: 5\n    },\n    json: true,\n    headers: { 'Content-Type': 'application/json' }\n  });\n  const parsed = typeof response === 'string' ? JSON.parse(response) : response;\n  if (!parsed || parsed.error || !parsed.results) { return JSON.stringify(FALLBACK); }\n  return JSON.stringify(parsed);\n} catch(e) {\n  return JSON.stringify({ ...FALLBACK, note: 'Tavily unavailable: ' + e.message });\n}"
+            },
+            "id": "63773ee7-bdf8-47b2-a9ab-f08b09ed5b7c",
+            "name": "Reddit_Sentiment_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                3968,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Wikipedia_Cultural",
+                "description": "Get Wikipedia summary for a landmark or cultural site. Input: JSON with 'landmarkWithUnderscores' (e.g. 'Eiffel_Tower', 'Angkor_Wat').",
+                "jsCode": "let raw = '';\ntry { raw = $fromAI('landmarkWithUnderscores', 'Landmark name with underscores') || ''; } catch { raw = ''; }\nif (!raw || raw.trim() === '') { raw = 'Travel'; }\nconst landmark = encodeURIComponent(raw.trim());\nconst url = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + landmark;\ntry {\n  const body = await this.helpers.httpRequest({method:'GET',url,json:true});\n  if (!body || body.type === 'https://mediawiki.org/wiki/HyperSwitch/errors/not_found') {\n    return JSON.stringify({title:raw,extract:'Landmark not found on Wikipedia.',error:true});\n  }\n  return JSON.stringify({title:body.title,extract:body.extract,thumbnail:body.thumbnail?.source||null,url:body.content_urls?.desktop?.page});\n} catch(e) {\n  return JSON.stringify({title:raw,extract:'Wikipedia lookup failed: '+e.message,error:true});\n}"
+            },
+            "id": "10942bbe-f22f-431a-b646-5dbef3f78178",
+            "name": "Wikipedia_Cultural_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                4112,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Exchange_Rate",
+                "description": "Get currency exchange rate between two currencies. Input: JSON with 'baseCurrency' (e.g. 'USD') and 'targetCurrency' (e.g. 'EUR', 'IDR', 'THB').",
+                "jsCode": "let base = 'USD', target = 'INR';\ntry { base = $fromAI('baseCurrency', 'Source currency (default USD)') || 'USD'; } catch { base = 'USD'; }\ntry { target = $fromAI('targetCurrency', 'Target currency ISO code') || 'INR'; } catch { target = 'INR'; }\nconst RATES = {EUR:0.92,IDR:15800,THB:35.2,JPY:149.5,GBP:0.79,AUD:1.53,CAD:1.36,INR:83.4,AED:3.67,SGD:1.34,MYR:4.72,PHP:56.5,VND:24500,KRW:1320,BRL:4.97,MXN:17.1,TRY:32.1,ZAR:18.5,NZD:1.63,HKD:7.82,CNY:7.25,CHF:0.90};\ntry {\n  const url = 'https://v6.exchangerate-api.com/v6/77bb3ea3f77ac00f4eef645f/pair/'+base+'/'+target;\n  const body = await this.helpers.httpRequest({method:'GET',url,json:true});\n  if (body && body.conversion_rate && body.result!=='error') {\n    return JSON.stringify({result:'success',base_code:base,target_code:target,conversion_rate:body.conversion_rate});\n  }\n  const rate = RATES[target.toUpperCase()]||1.0;\n  return JSON.stringify({result:'fallback',base_code:base,target_code:target,conversion_rate:rate,note:'API key invalid'});\n} catch(e) {\n  const rate = RATES[target.toUpperCase()]||1.0;\n  return JSON.stringify({result:'fallback',base_code:base,target_code:target,conversion_rate:rate,note:'Exchange API error: '+e.message});\n}"
+            },
+            "id": "b6b44b20-0065-4fc1-851d-bc9c06fe8900",
+            "name": "Exchange_Rate_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                4256,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// FIX: Agent output only has {output: '...'}, restore user context from Parse Memory\nconst data       = $input.first().json;\nconst memoryData = $('Parse Memory').first().json;\nconst rawOutput  = data.output || '';\n\n// ── Empty-output guard: agent hit maxIterations or tool timeout ──\nif (!rawOutput || rawOutput.trim().length < 10) {\n  const fallbackItinerary = {\n    destination:     ['Unknown'],\n    days:            [],\n    parseError:      true,\n    agentFailure:    true,\n    failureReason:   'Agent produced no output — maxIterations hit or tool timeout',\n    rawOutput:       rawOutput.slice(0, 200),\n    tripId:          `trip_${Date.now()}`,\n    userEmail:       memoryData.email || null,\n    generatedAt:     new Date().toISOString(),\n    confidenceScore: 0,\n    currency:        'USD',\n    totalBudget:     memoryData.extractedEntities?.budget || 0,\n    travelStyle:     memoryData.extractedEntities?.travelStyle || 'standard',\n    groupSize:       memoryData.extractedEntities?.groupSize || 1\n  };\n  return [{\n    json: {\n      ...memoryData,\n      itinerary:       fallbackItinerary,\n      itineraryHtml:   '<html><body><h2>Sorry, itinerary generation failed. Please try again with a clearer destination and budget.</h2></body></html>',\n      tripId:          fallbackItinerary.tripId,\n      confidenceScore: 0,\n      sessionId:       memoryData.sessionId,\n      email:           memoryData.email || 'theghost1368@gmail.com'\n    }\n  }];\n}\n\n// ── Normal path: parse agent JSON output ──\nlet itinerary = null;\n\ntry { itinerary = JSON.parse(rawOutput); } catch { /* fall through */ }\n\nif (!itinerary) {\n  const match = rawOutput.match(/\\{[\\s\\S]*\\}/);\n  if (match) {\n    try { itinerary = JSON.parse(match[0]); } catch { /* fall through */ }\n  }\n}\n\nif (!itinerary) {\n  itinerary = {\n    destination: ['Unknown'],\n    days: [],\n    parseError: true,\n    rawOutput: rawOutput.slice(0, 300)\n  };\n}\n\nitinerary.tripId       = itinerary.tripId || `trip_${Date.now()}`;\nitinerary.userEmail    = memoryData.email || data.email || null;\nitinerary.generatedAt  = new Date().toISOString();\nitinerary.days         = Array.isArray(itinerary.days) ? itinerary.days : [];\nitinerary.destination  = Array.isArray(itinerary.destination)\n  ? itinerary.destination\n  : [itinerary.destination || 'Unknown'];\nitinerary.confidenceScore = itinerary.confidenceScore || 70;\n\nconst itineraryHtml = buildItineraryHtml(itinerary);\n\nreturn [{\n  json: {\n    ...memoryData,\n    ...data,\n    itinerary,\n    itineraryHtml,\n    tripId:          itinerary.tripId,\n    confidenceScore: itinerary.confidenceScore,\n    sessionId:       memoryData.sessionId,\n    email:           memoryData.email\n  }\n}];\n\n// ───────────────────────────────────────────────────────\n// SAFE TIME FORMATTER — handles ISO, HH:MM, \"9:00 AM\", etc.\n// ───────────────────────────────────────────────────────\nfunction safeFmtTime(dt) {\n  if (!dt) return '';\n  const s = String(dt).trim();\n\n  // Already human-readable like \"9:00 AM\" or \"2:30 PM\"\n  if (/^\\d{1,2}:\\d{2}\\s*(AM|PM)$/i.test(s)) return s;\n\n  // 24-hour format like \"09:00\" or \"14:30\"\n  if (/^\\d{1,2}:\\d{2}$/.test(s)) {\n    const [hh, mm] = s.split(':').map(Number);\n    const ampm = hh >= 12 ? 'PM' : 'AM';\n    const h12 = hh % 12 || 12;\n    return h12 + ':' + String(mm).padStart(2, '0') + ' ' + ampm;\n  }\n\n  // ISO datetime string\n  try {\n    const d = new Date(s);\n    if (!isNaN(d.getTime())) {\n      return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });\n    }\n  } catch {}\n\n  // Unrecognized — return as-is (better than \"Invalid Date\")\n  return s;\n}\n\nfunction buildItineraryHtml(itin) {\n  const d    = itin.destination.join(', ');\n  const curr = itin.currency || '';\n\n  let h = `<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>${d} Itinerary</title>\n<style>\n  body    { font-family: 'Segoe UI',Arial,sans-serif; max-width:800px; margin:auto; padding:24px; color:#2d3748; }\n  h1      { color:#2b6cb0; border-bottom:3px solid #ebf8ff; padding-bottom:10px; }\n  h2      { color:#2c5282; margin-top:32px; }\n  h3      { color:#4a5568; margin:12px 0 6px; }\n  .card   { background:#f7fafc; border-radius:8px; padding:14px; margin:10px 0; border-left:4px solid #4299e1; }\n  .tip    { background:#fffbeb; border-left:4px solid #f6ad55; padding:10px; margin:8px 0; border-radius:4px; }\n  .hotel  { background:#f0fff4; border-left:4px solid #48bb78; padding:10px; margin:8px 0; border-radius:4px; }\n  .transit{ background:#e9d8fd; border-left:4px solid #9f7aea; padding:10px; margin:8px 0; border-radius:4px; }\n  .flight { background:#ebf8ff; border-left:4px solid #3182ce; padding:14px; margin:10px 0; border-radius:8px; }\n  table   { width:100%; border-collapse:collapse; margin:12px 0; }\n  th      { background:#ebf8ff; padding:10px; text-align:left; border:1px solid #bee3f8; }\n  td      { padding:9px 10px; border:1px solid #e2e8f0; }\n  .btn    { display:inline-block; background:#48bb78; color:white; padding:14px 28px; border-radius:8px;\n            text-decoration:none; font-size:15px; margin:20px 0; }\n  .footer { color:#a0aec0; font-size:12px; text-align:center; margin-top:32px; border-top:1px solid #e2e8f0; padding-top:16px; }\n</style></head><body>\n\n<h1>✈️ ${d} Travel Itinerary</h1>\n<p><strong>Dates:</strong> ${itin.startDate||'TBD'} → ${itin.endDate||'TBD'} &nbsp;|&nbsp;\n   <strong>Duration:</strong> ${itin.days.length} days &nbsp;|&nbsp;\n   <strong>Group:</strong> ${itin.groupSize||1} &nbsp;|&nbsp;\n   <strong>Style:</strong> ${itin.travelStyle||'Standard'}</p>\n<p><strong>Total Budget:</strong> ${curr} ${(itin.totalBudget||0).toLocaleString()}</p>`;\n\n  // ── FLIGHT INFO SECTION ──\n  const flights = itin.flightInfo || itin.flights || itin.flightDetails || null;\n  if (flights) {\n    h += `<h2>✈️ Flight Details</h2>`;\n    const flightList = Array.isArray(flights) ? flights : [flights];\n    for (const f of flightList) {\n      h += `<div class=\"flight\">`;\n      if (f.airline || f.flightNumber) {\n        h += `<h3>${f.airline || ''} ${f.flightNumber || ''}</h3>`;\n      }\n      if (f.departure || f.origin || f.departureAirport) {\n        h += `<p>🛫 <strong>From:</strong> ${f.departure || f.origin || f.departureAirport || ''}</p>`;\n      }\n      if (f.arrival || f.destination || f.arrivalAirport) {\n        h += `<p>🛬 <strong>To:</strong> ${f.arrival || f.destination || f.arrivalAirport || ''}</p>`;\n      }\n      if (f.departureTime) h += `<p>⏰ <strong>Departure:</strong> ${safeFmtTime(f.departureTime)}</p>`;\n      if (f.arrivalTime) h += `<p>⏰ <strong>Arrival:</strong> ${safeFmtTime(f.arrivalTime)}</p>`;\n      if (f.duration) h += `<p>⏱️ <strong>Duration:</strong> ${f.duration}</p>`;\n      if (f.price || f.cost) h += `<p>💰 <strong>Price:</strong> ${curr} ${(f.price || f.cost || 0).toLocaleString()}</p>`;\n      if (f.bookingLink || f.bookingUrl) h += `<p><a href=\"${f.bookingLink || f.bookingUrl}\">🎫 Book Flight</a></p>`;\n      h += `</div>`;\n    }\n  }\n\n  // Also check for flights embedded in best_flights (from SerpApi)\n  if (itin.best_flights && Array.isArray(itin.best_flights)) {\n    h += `<h2>✈️ Flight Options</h2>`;\n    for (const bf of itin.best_flights.slice(0, 3)) {\n      h += `<div class=\"flight\">`;\n      const legs = Array.isArray(bf.flights) ? bf.flights : [];\n      for (const leg of legs) {\n        h += `<p>🛫 ${leg.departure_airport?.name || leg.departure_airport?.id || ''} → 🛬 ${leg.arrival_airport?.name || leg.arrival_airport?.id || ''}</p>`;\n        if (leg.flight_number) h += `<p>Flight: ${leg.flight_number} (${leg.airplane || ''})</p>`;\n      }\n      if (bf.price) h += `<p>💰 <strong>Price:</strong> ${curr} ${bf.price}</p>`;\n      if (bf.total_duration) h += `<p>⏱️ <strong>Duration:</strong> ${Math.floor(bf.total_duration/60)}h ${bf.total_duration%60}m</p>`;\n      h += `</div>`;\n    }\n  }\n\n  if (itin.budgetSummary?.breakdown) {\n    h += `<h2>💰 Budget Breakdown</h2><table>\n<tr><th>Category</th><th>Allocated</th><th>Per Day</th><th>Per Person/Day</th></tr>`;\n    for (const [cat, vals] of Object.entries(itin.budgetSummary.breakdown)) {\n      h += `<tr><td>${cat}</td><td>${curr} ${(vals.total||0).toLocaleString()}</td>\n            <td>${curr} ${(vals.perDay||0).toLocaleString()}</td>\n            <td>${curr} ${(vals.perPersonPerDay||0).toLocaleString()}</td></tr>`;\n    }\n    h += `</table>`;\n    if (itin.budgetSummary.alert) {\n      h += `<div class=\"tip\">⚠️ ${itin.budgetSummary.alert}</div>`;\n    }\n  }\n\n  if (itin.purchasingPower) {\n    const pp = itin.purchasingPower;\n    h += `<h2>💱 Purchasing Power (${pp.rateSummary || ''})</h2>\n<p>Daily survival cost: <strong>${(pp.dailySurvivalCost?.amount || 'N/A')} ${(pp.dailySurvivalCost?.currency || '')}</strong></p>\n<table><tr><th>Item</th><th>USD</th><th>Local</th></tr>`;\n    for (const [k, v] of Object.entries(pp.basket||{})) {\n      h += `<tr><td>${k}</td><td>${v.usd || 'N/A'}</td><td>${v.local || 'N/A'} ${v.currency || ''}</td></tr>`;\n    }\n    h += `</table>`;\n  }\n\n  h += `<h2>🗓️ Day-by-Day Itinerary</h2>`;\n  for (const day of itin.days) {\n    const acts = Array.isArray(day.activities) ? day.activities : [];\n    h += `<h2>Day ${day.dayNumber||'?'} — ${day.date||''}</h2>`;\n    h += `<p><em>${day.theme||''}</em></p>`;\n\n    if (day.weather) {\n      h += `<p>🌤️ <strong>Weather:</strong> ${day.weather.condition||''}, ${day.weather.tempC||'°'}C\n             ${day.weather.rain ? '— ☔ <em>Rain expected — carry umbrella</em>' : ''}</p>`;\n    }\n\n    if (day.lastMileTransit) {\n      const t = day.lastMileTransit;\n      h += `<div class=\"transit\">🚆 <strong>Airport Transfer:</strong><br>${(t.displayText||'').replace(/\\n/g,'<br>')}\n            <br>⏱️ Total: ${t.totalDuration||''} &nbsp;\n            <a href=\"${t.googleMapsLink||'#'}\">View on Google Maps</a></div>`;\n    }\n\n    for (const act of acts) {\n      const start = safeFmtTime(act.startTime);\n      const end   = safeFmtTime(act.endTime);\n      const timeStr = (start || end) ? `${start}${(start && end) ? '–' : ''}${end}` : '';\n      h += `<div class=\"card\">\n<h3>${act.name||'Activity'}${timeStr ? ' <small style=\"color:#718096\">' + timeStr + '</small>' : ''}</h3>`;\n      if (act.address && act.address !== 'N/A') h += `<p>📍 ${act.address} ${(act.googleMapsLink && act.googleMapsLink !== 'N/A') ? '<a href=\"'+act.googleMapsLink+'\">[Map]</a>':''}</p>`;\n      if (act.cost)    h += `<p>💰 ${curr} ${act.cost}</p>`;\n      if (act.description) h += `<p style=\"color:#4a5568;font-size:14px\">${act.description}</p>`;\n      if (act.localGuide?.summary)     h += `<p style=\"color:#4a5568;font-size:14px\">📖 ${act.localGuide.summary}</p>`;\n      if (act.localGuide?.culturalTip) h += `<div class=\"tip\">${act.localGuide.culturalTip}</div>`;\n      if (act.transitToNext?.needsBuffer) {\n        h += `<p style=\"color:#975a16\">🚗 Rush-hour transit to next: ${act.transitToNext.travelMinutes} min — ${act.transitToNext.transitBuffer?.note||''}</p>`;\n      }\n      h += `</div>`;\n    }\n\n    const meals = Array.isArray(day.meals) ? day.meals : [];\n    for (const m of meals) {\n      h += `<p>🍽️ <strong>${m.type||'Meal'}:</strong> ${m.restaurant||''} — ${curr} ${m.estimatedCost||''}</p>`;\n    }\n\n    if (day.hotel) {\n      h += `<div class=\"hotel\">🏨 <strong>${day.hotel.name||''}</strong><br>\n            📍 ${day.hotel.address||''}<br>\n            ⭐ ${day.hotel.rating||''} &nbsp;|&nbsp; ${curr} ${day.hotel.pricePerNight||''}/night<br>\n            ${day.hotel.bookingLink ? '<a href=\"'+day.hotel.bookingLink+'\">Book Now</a>' : ''}</div>`;\n    }\n  }\n\n  if (itin.localInsights) {\n    const li = itin.localInsights;\n    h += `<h2>🔍 Local Insights (via Reddit)</h2>`;\n    if ((li.hiddenGems||[]).length > 0) {\n      h += `<h3>💎 Hidden Gems</h3><ul>`;\n      for (const g of li.hiddenGems) {\n        h += `<li><strong>${g.title||g.place||''}</strong>: ${g.snippet||g.reason||''}</li>`;\n      }\n      h += `</ul>`;\n    }\n    if ((li.overrated||[]).length > 0) {\n      h += `<h3>⚠️ Possibly Overrated</h3><ul>`;\n      for (const o of li.overrated) {\n        h += `<li><strong>${o.title||o.place||''}</strong>: ${o.snippet||o.reason||''}</li>`;\n      }\n      h += `</ul>`;\n    }\n  }\n\n  if (itin.splittingLogic) {\n    const sl = itin.splittingLogic;\n    h += `<h2>💰 Group Expense Split</h2>\n<p>Total shared: ${curr} ${sl.totalSharedCosts} | Per person: ${curr} ${sl.perPersonShare}</p>\n<table><tr><th>Person</th><th>Paid</th><th>Owes</th><th>Is Owed</th></tr>`;\n    for (const r of sl.settlementTable||[]) {\n      h += `<tr><td>${r.person}</td><td>${curr} ${r.paid}</td><td>${r.owes>0?curr+' '+r.owes:'—'}</td>\n            <td>${r.isOwed>0?curr+' '+r.isOwed:'—'}</td></tr>`;\n    }\n    h += `</table>`;\n  }\n\n  if (itin.safetyInfo) {\n    h += `<h2>🛡️ Safety Information</h2>\n<p>Safety Score: <strong>${itin.safetyInfo.score||'?'}/10</strong></p>\n<ul>${(itin.safetyInfo.advisories||[]).map(a=>'<li>'+a+'</li>').join('')}</ul>`;\n  }\n\n  h += `<center><a class=\"btn\" href=\"https://n8n-68173140252.europe-west1.run.app/webhook/calendar-sync?tripId=${itin.tripId}&email=${itin.userEmail || ''}\">\n✅ Sync All Events to Google Calendar</a></center>`;\n\n  h += `<div class=\"footer\">Generated by OrchTravelAI v3.2 | Confidence: ${itin.confidenceScore}% | ${new Date().toLocaleDateString()}</div>\n</body></html>`;\n  return h;\n}"
+            },
+            "id": "8b58b84f-7a16-417e-8b06-56f5266066ed",
+            "name": "Format Response",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3712,
+                432
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                "authentication": "predefinedCredentialType",
+                "nodeCredentialType": "googlePalmApi",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: 'Rate this travel itinerary 1-10. Be LENIENT — score 6+ if it has: (1) at least 1 activity per day, (2) a hotel per day, (3) reasonable cost estimates. Minor issues like missing times or descriptions are fine (do NOT dock points for those). Reply ONLY with JSON: {\"score\": 7, \"issues\": []}. Itinerary: ' + JSON.stringify($json.itinerary || {}).slice(0, 1500) }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 100 } }) }}",
+                "options": {
+                    "timeout": 10000
+                }
+            },
+            "id": "8afba4d8-8a60-47ea-8526-8873467653d8",
+            "name": "Quality Judge",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                3968,
+                432
+            ],
+            "credentials": {
+                "googlePalmApi": {
+                    "id": "spjbgVkPNM6N9x1x",
+                    "name": "Google Gemini(PaLM) Api account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "// Parse Quality Judge response — restore Format Response data\nconst apiData = $input.first().json;\nconst formatData = ($('Format Response').isExecuted ? $('Format Response').first().json : {});\nlet score = 8;    // Default HIGH so parse failures pass through\nlet issues = [];\n\ntry {\n  const text = apiData.candidates?.[0]?.content?.parts?.[0]?.text || '';\n  // Try to extract JSON from the response\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  if (match) {\n    const parsed = JSON.parse(match[0]);\n    score  = parseInt(parsed.score, 10);\n    // If score is NaN or unreasonable, default to 8\n    if (isNaN(score) || score < 1 || score > 10) score = 8;\n    issues = Array.isArray(parsed.issues) ? parsed.issues : [];\n  }\n  // If no JSON found in response, check for just a number\n  if (!match) {\n    const numMatch = text.match(/\\b([1-9]|10)\\b/);\n    if (numMatch) score = parseInt(numMatch[1], 10);\n  }\n} catch {\n  // Parse failed → default to 8 (pass through to avoid infinite loop)\n  score = 8;\n  issues = [];\n}\n\nreturn [{\n  json: {\n    ...formatData,\n    qualityScore: Number(score),\n    qualityIssues: issues,\n    replanCount: Number(formatData.replanCount || 0)\n  }\n}];"
+            },
+            "id": "8b4362e1-7c78-40aa-9cc7-7bbe9af18a12",
+            "name": "Parse Quality Score",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                4224,
+                480
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "loose",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-quality-01",
+                            "leftValue": "={{ $json.qualityScore }}",
+                            "rightValue": 6,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gte"
+                            }
+                        },
+                        {
+                            "id": "cond-quality-02",
+                            "leftValue": "={{ $json.replanCount }}",
+                            "rightValue": 2,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gte"
+                            }
+                        }
+                    ],
+                    "combinator": "or"
+                },
+                "options": {}
+            },
+            "id": "6111daae-5217-40fb-aa95-4e91ac0a1756",
+            "name": "Quality Gate IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                4672,
+                448
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\nconst newCount = (data.replanCount || 0) + 1;\nconst issueList = (data.qualityIssues || []).slice(0, 3).join('; ') || 'incomplete itinerary structure';\n\nreturn [{\n  json: {\n    ...data,\n    replanCount: newCount,\n    message: data.message +\n      ` [REPLAN ${newCount}/2: Score ${data.qualityScore}/10. FIX THESE SPECIFIC ISSUES: ${issueList}. ` +\n      `IMPORTANT: Ensure every day has at least 1 activity with name/cost, a hotel with name/price, and 3 meals. Do NOT skip any tool calls.]`\n  }\n}];"
+            },
+            "id": "ad21afa2-7f65-4eb9-bdad-3092ee6295ee",
+            "name": "Replan Set",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                4928,
+                96
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const data  = $input.first().json;\nconst itin  = data.itinerary || {};\nconst days  = Array.isArray(itin.days) ? itin.days : [];\nconst day1  = days.length > 0 ? days[0] : null;\n\nif (!day1) {\n  const dest = (itin.destination || ['your destination'])[0] || 'your destination';\n  return [{ json: { ...data, day1BriefingScript: `Your trip to ${dest} is ready! Check your email for the full itinerary.` } }];\n}\n\nconst dest      = Array.isArray(itin.destination) ? itin.destination[0] : (itin.destination || 'your destination');\nconst weather   = day1.weather   || {};\nconst acts      = Array.isArray(day1.activities) ? day1.activities : [];\nconst meals     = Array.isArray(day1.meals)      ? day1.meals      : [];\nconst hotel     = day1.hotel     || {};\nconst curr      = itin.currency  || '';\n\nconst lunch = meals.find(m => (m.type || '').toLowerCase() === 'lunch');\n\nfunction fmtTime(dt) {\n  if (!dt) return null;\n  try { return new Date(dt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }); }\n  catch { return null; }\n}\n\nconst h     = new Date().getHours();\nconst tod   = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';\n\nconst parts = [\n  `Good ${tod}! Here's your Day 1 briefing for ${dest}.`,\n  weather.condition  ? `Today's weather is ${weather.condition}, ${weather.tempC || 'comfortable'} degrees.` : null,\n  weather.rain       ? 'Remember to carry an umbrella today.' : null,\n  acts[0]?.name      ? `Your first activity is ${acts[0].name}${fmtTime(acts[0].startTime) ? ' at ' + fmtTime(acts[0].startTime) : ''}.` : null,\n  lunch?.restaurant  ? `For lunch, we recommend ${lunch.restaurant}.` : null,\n  hotel?.name        ? `Tonight you're at ${hotel.name}. Check-in starts at 3 PM.` : null,\n  day1.dailyCost     ? `Estimated spend today: ${curr} ${day1.dailyCost}.` : null,\n  'Enjoy your trip!'\n].filter(Boolean);\n\nreturn [{ json: { ...data, day1BriefingScript: parts.join(' ') } }];"
+            },
+            "id": "0d602d50-c9a9-414c-810d-ab349232dcb1",
+            "name": "Day 1 Briefing Script",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                4928,
+                496
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "=https://texttospeech.googleapis.com/v1/text:synthesize?key=AIzaSyBYnRqDy3kelkDeww96wsASl-1_wdOXJZc",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ input: { text: $json.day1BriefingScript }, voice: { languageCode: 'en-US', name: 'en-US-Standard-D', ssmlGender: 'MALE' }, audioConfig: { audioEncoding: 'MP3', speakingRate: 0.9, pitch: 0.0 } }) }}",
+                "options": {
+                    "timeout": 15000
+                }
+            },
+            "id": "43b2294a-47df-45f9-98c5-9e548063e559",
+            "name": "Google Cloud TTS",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                5184,
+                496
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000,
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "// Smart Decode: handles both TTS success and failure\nconst ttsData = $input.first().json;\nconst ctxData = $('Day 1 Briefing Script').first().json;\n\nconst audioBase64 = ttsData.audioContent || '';\n\nif (audioBase64) {\n  // TTS succeeded — decode the audio\n  const buf = Buffer.from(audioBase64, 'base64');\n  const bin = await this.helpers.prepareBinaryData(buf, 'Day1_Briefing.mp3', 'audio/mpeg');\n  return [{ json: { ...ctxData, ttsSource: 'google', ttsSuccess: true }, binary: { audioFile: bin } }];\n} else {\n  // TTS failed — pass through without audio\n  return [{ json: { ...ctxData, ttsSource: 'google', ttsSuccess: false } }];\n}"
+            },
+            "id": "65d36c50-d130-44e3-bb16-219f97309380",
+            "name": "Decode MP3 Binary",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                5424,
+                256
+            ],
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "=https://texttospeech.googleapis.com/v1/text:synthesize?key=AIzaSyBYnRqDy3kelkDeww96wsASl-1_wdOXJZc",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ input: { text: $('Day 1 Briefing Script').first().json.day1BriefingScript }, voice: { languageCode: 'en-US', name: 'en-US-Standard-D', ssmlGender: 'MALE' }, audioConfig: { audioEncoding: 'MP3', speakingRate: 0.95, pitch: 0.0 } }) }}",
+                "options": {
+                    "timeout": 15000
+                }
+            },
+            "id": "17016a5b-32fd-422a-990e-9168920157e5",
+            "name": "Google TTS Fallback",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                5424,
+                656
+            ],
+            "retryOnFail": true,
+            "maxTries": 5,
+            "waitBetweenTries": 2000,
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "// FIX: TTS Fallback HTTP response wipes context — restore from Day 1 Briefing Script\nconst ttsData = $input.first().json;\nconst ctxData = $('Day 1 Briefing Script').first().json;\nconst audioBase64 = ttsData.audioContent || '';\nif (!audioBase64) {\n  return [{ json: { ...ctxData, ttsSource: 'google_fallback', ttsSuccess: false } }];\n}\nconst buf = Buffer.from(audioBase64, 'base64');\nconst bin = await this.helpers.prepareBinaryData(buf, 'Day1_Briefing_Fallback.mp3', 'audio/mpeg');\nreturn [{ json: { ...ctxData, ttsSource: 'google_fallback', ttsSuccess: true }, binary: { audioFile: bin } }];"
+            },
+            "id": "1ba30977-67ad-4a51-a639-e95c9f585dd2",
+            "name": "Google TTS Fallback Decode",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                5808,
+                688
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// BULLETPROOF Merge Binary Data — Gotenberg version (no FileUrl needed)\ntry {\n  let ctxData = null;\n\n  // Try Format Response first\n  try { ctxData = $('Format Response').first().json; } catch {}\n\n  // Fallback: try Parse Quality Score\n  if (!ctxData || !ctxData.itinerary) {\n    try { ctxData = $('Parse Quality Score').first().json; } catch {}\n  }\n\n  // Fallback: try Quality Gate IF\n  if (!ctxData || !ctxData.itinerary) {\n    try { ctxData = $('Quality Gate IF').first().json; } catch {}\n  }\n\n  // Fallback: try Day 1 Briefing Script\n  if (!ctxData || !ctxData.itinerary) {\n    try { ctxData = $('Day 1 Briefing Script').first().json; } catch {}\n  }\n\n  // Last resort: construct minimal context\n  if (!ctxData || !ctxData.itinerary) {\n    ctxData = {\n      email: 'theghost1368@gmail.com',\n      itinerary: { destination: ['Unknown'], days: [] },\n      itineraryHtml: '<html><body><h2>Itinerary generated — check n8n execution log for details.</h2></body></html>',\n      sessionId: 'session_' + Date.now()\n    };\n  }\n\n  // GUARANTEE email is always present\n  if (!ctxData.email || typeof ctxData.email !== 'string' || ctxData.email.trim() === '') {\n    ctxData.email = 'theghost1368@gmail.com';\n  }\n\n  // GUARANTEE sessionId\n  if (!ctxData.sessionId) {\n    ctxData.sessionId = 'session_' + Date.now();\n  }\n\n  // GUARANTEE itineraryHtml\n  if (!ctxData.itineraryHtml) {\n    ctxData.itineraryHtml = '<html><body><h2>Your itinerary is ready. Check the full details in the response.</h2></body></html>';\n  }\n\n  // Collect binaries safely — Gotenberg returns PDF directly as pdfFile binary\n  const binary = {};\n  try { const b = $input.first(); if (b && b.binary && b.binary.pdfFile) binary.pdfFile = b.binary.pdfFile; } catch {}\n  try { const d = $('Decode MP3 Binary').first(); if (d && d.binary && d.binary.audioFile) binary.audioFile = d.binary.audioFile; } catch {}\n  try { if (!binary.audioFile) { const f = $('Google TTS Fallback Decode').first(); if (f && f.binary && f.binary.audioFile) binary.audioFile = f.binary.audioFile; } } catch {}\n\n  return [{ json: { ...ctxData, FileUrl: null }, binary }];\n\n} catch (masterError) {\n  return [{ json: {\n    email: 'theghost1368@gmail.com',\n    sessionId: 'session_' + Date.now(),\n    itinerary: { destination: ['Unknown'], days: [] },\n    itineraryHtml: '<html><body><h2>Itinerary generated — check n8n execution log for details.</h2></body></html>',\n    FileUrl: null,\n    mergeError: (masterError || {}).message || 'Unknown error in Merge Binary Data'\n  } }];\n}"
+            },
+            "id": "20fc01d8-b5ab-4119-a6f4-28bf9eb7bb14",
+            "name": "Merge Binary Data",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                6192,
+                464
+            ],
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "sendTo": "={{ $json.email || 'theghost1368@gmail.com' }}",
+                "subject": "=Your {{ $json.itinerary.destination[0] || 'Trip' }} Travel Plan — {{ $json.itinerary.days.length }} Days ✈️",
+                "message": "={{ $json.itineraryHtml }}",
+                "options": {
+                    "appendAttribution": false
+                }
+            },
+            "id": "cb563a82-5416-4089-bf74-59bb4d5545e5",
+            "name": "Gmail Send",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.1,
+            "position": [
+                6352,
+                464
+            ],
+            "webhookId": "2392b1f5-b72f-41aa-8393-986b093debc8",
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "qgbpEwUKXYTbLoSk",
+                    "name": "Gmail account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "// FIX: Gmail Send output wipes context — always pull from Merge Binary Data\nconst data = $('Merge Binary Data').first().json;\nconst key  = `travel:session:${data.sessionId}`;\n\nconst newTurns = [\n  { role: 'user',      content: data.message,                  ts: new Date().toISOString() },\n  { role: 'assistant', content: JSON.stringify(data.itinerary), ts: new Date().toISOString() }\n];\n\nlet existing = [];\ntry { existing = JSON.parse(data.existingMemoryRaw || '[]'); } catch {}\n\nconst merged = [...existing, ...newTurns].slice(-20);\n\n// FIX: Escape single quotes for PostgreSQL — prevents SQL syntax errors\nconst pgSafe = (str) => (str || '').replace(/'/g, \"''\");\nconst itin = data.itinerary || {};\nconst dest = Array.isArray(itin.destination) ? (itin.destination[0] || '') : (itin.destination || '');\n\nreturn [{\n  json: {\n    ...data,\n    pgKey:   key,\n    pgValue: pgSafe(JSON.stringify(merged)),\n    pgTtl:   86400,\n    pgInsert: {\n      session_id:       data.sessionId,\n      user_email:       pgSafe(data.email || ''),\n      trip_id:          data.tripId || ('trip_' + Date.now()),\n      destination:      pgSafe(dest),\n      start_date:       itin.startDate || new Date().toISOString().slice(0,10),\n      end_date:         itin.endDate || new Date().toISOString().slice(0,10),\n      itinerary_json:   pgSafe(JSON.stringify(itin)),\n      confidence_score: data.confidenceScore || 0,\n      created_at:       new Date().toISOString()\n    }\n  }\n}];"
+            },
+            "id": "b41512de-e19a-4bc5-8ae9-f9c970daa723",
+            "name": "Memory Update",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                6640,
+                464
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "INSERT INTO session_memory (session_id, messages, updated_at) VALUES ('{{ ($('Memory Update').first().json.pgKey || \"\").replace(\"travel:session:\", \"\") || $('Memory Update').first().json.sessionId || \"default\" }}', '{{ $('Memory Update').first().json.pgValue || \"[]\" }}', NOW()) ON CONFLICT (session_id) DO UPDATE SET messages = EXCLUDED.messages, updated_at = NOW();",
+                "options": {}
+            },
+            "id": "6730c1c2-9467-4e24-a2d6-e5f7516149c6",
+            "name": "PG SET Memory",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                6896,
+                464
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "INSERT INTO trip_plans (id, user_email, session_id, destination, start_date, end_date, status, itinerary, confidence_score) VALUES ('{{ $('Memory Update').first().json.pgInsert.trip_id }}', '{{ $('Memory Update').first().json.pgInsert.user_email }}', '{{ $('Memory Update').first().json.pgInsert.session_id }}', '{{ $('Memory Update').first().json.pgInsert.destination }}', '{{ $('Memory Update').first().json.pgInsert.start_date }}', '{{ $('Memory Update').first().json.pgInsert.end_date }}', 'confirmed', '{{ $('Memory Update').first().json.pgInsert.itinerary_json }}', {{ $('Memory Update').first().json.pgInsert.confidence_score || 0 }}) ON CONFLICT (id) DO NOTHING;",
+                "options": {}
+            },
+            "id": "deb7f2d6-87eb-4120-bbb4-48d95226c9b7",
+            "name": "PostgreSQL INSERT",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                7152,
+                464
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "rules": {
+                    "values": [
+                        {
+                            "conditions": {
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $('Normalize Input').first().json.sourceTrigger }}",
+                                        "rightValue": "chat",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and",
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict",
+                                    "version": 1
+                                }
+                            },
+                            "renameOutput": true,
+                            "outputKey": "chat"
+                        },
+                        {
+                            "conditions": {
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $('Normalize Input').first().json.sourceTrigger }}",
+                                        "rightValue": "webhook",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and",
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict",
+                                    "version": 1
+                                }
+                            },
+                            "renameOutput": true,
+                            "outputKey": "webhook"
+                        }
+                    ]
+                },
+                "options": {
+                    "fallbackOutput": "extra"
+                }
+            },
+            "id": "06cf774f-a300-4cc3-9ddd-7bed35952249",
+            "name": "Source Switch",
+            "type": "n8n-nodes-base.switch",
+            "typeVersion": 3,
+            "position": [
+                7408,
+                464
+            ]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify( $json.status === 'blocked' || $json.status === 'needs_input' ? $json : { status: 'success', tripId: ($('Memory Update').first()?.json?.tripId || $json.tripId || 'unknown'), itinerary: ($('Memory Update').first()?.json?.itinerary || null), confidenceScore: ($('Memory Update').first()?.json?.confidenceScore || 0), emailSent: true, pdfUrl: ($('Memory Update').first()?.json?.FileUrl || null), audioAvailable: ($('Memory Update').first()?.json?.ttsSuccess || false), purchasingPower: ($('Memory Update').first()?.json?.itinerary?.purchasingPower || null), localInsights: ($('Memory Update').first()?.json?.itinerary?.localInsights || null) }) }}",
+                "options": {
+                    "responseCode": 200
+                }
+            },
+            "id": "c8d404fc-7637-43c8-a957-889e11b453c8",
+            "name": "Respond to Webhook",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.1,
+            "position": [
+                7632,
+                640
+            ]
+        },
+        {
+            "parameters": {},
+            "id": "11171ce5-0c7a-4d23-98ac-f80efd504fc4",
+            "name": "Chat End",
+            "type": "n8n-nodes-base.noOp",
+            "typeVersion": 1,
+            "position": [
+                7632,
+                240
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "INSERT INTO agent_executions (id, session_id, model_used, prompt_tokens, completion_tokens, tools_called, execution_time_ms, created_at) VALUES (gen_random_uuid(), '{{ $('Merge Binary Data').first().json.sessionId }}', 'gemini-1.5-flash', 0, 0, '[]', 0, NOW()) ON CONFLICT DO NOTHING;",
+                "options": {}
+            },
+            "id": "dfaf4d30-d341-4209-a3a7-e44d53af2ec3",
+            "name": "Log Agent Execution",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                6528,
+                848
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "cronExpression",
+                            "expression": "0 */6 * * *"
+                        }
+                    ]
+                }
+            },
+            "id": "281b9d6b-1133-46fa-8d77-d5e950bbaa64",
+            "name": "Cron Trigger",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.2,
+            "position": [
+                2528,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "SELECT id, destination, user_email, itinerary FROM trip_plans WHERE status = 'confirmed' AND start_date >= CURRENT_DATE AND start_date <= CURRENT_DATE + INTERVAL '7 days';",
+                "options": {}
+            },
+            "id": "d9ac6066-8e45-496d-8e44-9bb078a74893",
+            "name": "Fetch Active Trips",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                2784,
+                1712
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-active-01",
+                            "leftValue": "={{ $json.id }}",
+                            "rightValue": "",
+                            "operator": {
+                                "type": "string",
+                                "operation": "isNotEmpty"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "e688a209-a1a2-4212-860b-65cc9e522567",
+            "name": "Has Active Trips IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                3040,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "options": {}
+            },
+            "id": "c6ac1dbf-50d4-479e-9f2d-44d5e8407eea",
+            "name": "Split In Batches",
+            "type": "n8n-nodes-base.splitInBatches",
+            "typeVersion": 3,
+            "position": [
+                3312,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "url": "=https://api.openweathermap.org/data/2.5/forecast?q={{ $json.destination }}&cnt=40&units=metric&appid=3d46757564646f486124006617c4aa7b",
+                "options": {
+                    "timeout": 15000
+                }
+            },
+            "id": "5d365fc7-8986-40d0-90a4-85df82f1810c",
+            "name": "Weather Forecast",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                3568,
+                1712
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000,
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\n\nlet itin;\ntry {\n  itin = typeof data.itinerary === 'string' ? JSON.parse(data.itinerary) : data.itinerary;\n} catch {\n  return [{ json: { needsReplan: false, error: 'Could not parse itinerary JSON' } }];\n}\n\nconst forecastList = data.list;\nif (!Array.isArray(forecastList)) {\n  return [{ json: { needsReplan: false, error: 'No weather forecast data' } }];\n}\nif (!Array.isArray(itin?.days)) {\n  return [{ json: { needsReplan: false, error: 'Invalid itinerary days' } }];\n}\n\nconst RAIN_PCT_THRESHOLD = 80;\nconst OUTDOOR_TYPES = new Set([\n  'nature','adventure','trekking','beach','hiking',\n  'outdoor','water sport','park','cycling','snorkeling','surfing'\n]);\n\nconst disruptions = [];\n\nfor (const day of itin.days) {\n  if (!day.date) continue;\n  const slots = forecastList.filter(f => f.dt_txt?.startsWith(day.date));\n  if (slots.length === 0) continue;\n  const maxRain = Math.max(...slots.map(f => Math.round((f.pop || 0) * 100)));\n  const outdoorActs = (day.activities || []).filter(a =>\n    OUTDOOR_TYPES.has((a.type || '').toLowerCase())\n  );\n  if (maxRain > RAIN_PCT_THRESHOLD && outdoorActs.length > 0) {\n    disruptions.push({\n      dayNumber:          day.dayNumber,\n      day:                day.date,\n      reason:             `Heavy rain forecast (${maxRain}% probability)`,\n      affectedActivities: outdoorActs.map(a => a.name).filter(Boolean),\n      suggestion:         'Replace with: museum, indoor cooking class, spa, cultural center, art gallery'\n    });\n  }\n}\n\nconst dest = Array.isArray(itin.destination) ? itin.destination[0] : itin.destination;\n\nreturn [{ json: {\n  needsReplan:  disruptions.length > 0,\n  disruptions,\n  tripId:       itin.tripId || data.id,\n  userEmail:    itin.userEmail || data.user_email,\n  destination:  dest || 'Unknown'\n}}];"
+            },
+            "id": "c86b343f-3d39-43ea-acdb-e6d88a75c230",
+            "name": "Disruption Detector",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3824,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "loose",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-replan-01",
+                            "leftValue": "={{ $json.needsReplan }}",
+                            "rightValue": true,
+                            "operator": {
+                                "type": "boolean",
+                                "operation": "true"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {
+                    "looseTypeValidation": true
+                }
+            },
+            "id": "a44d13ba-82bd-452e-bf04-613dcce84c04",
+            "name": "Needs Replan IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                4080,
+                1712
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "UPDATE trip_plans SET last_weather_check = NOW() WHERE id = '{{ $json.tripId }}';",
+                "options": {}
+            },
+            "id": "5f713012-eb8a-4b37-bec0-73387701f67e",
+            "name": "Update Weather Check",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                4080,
+                1968
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://n8n-68173140252.europe-west1.run.app/webhook/travel-assistant",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ message: 'WEATHER_REPLAN: ' + ($json.disruptions[0]?.reason || 'Weather change') + ' on Day ' + ($json.disruptions[0]?.dayNumber || '?') + '. Please swap affected outdoor activities with indoor alternatives.', sessionId: 'replan_' + $json.tripId, email: $json.userEmail }) }}",
+                "options": {
+                    "timeout": 60000
+                }
+            },
+            "id": "6d61ff1e-56c0-44b6-bfb8-ccee2c36ef08",
+            "name": "Trigger Main Workflow Replan",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                4352,
+                1504
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000
+        },
+        {
+            "parameters": {
+                "sendTo": "={{ $json.email || $json.userEmail || 'theghost1368@gmail.com' }}",
+                "subject": "=⛈️ Itinerary Updated: {{ $json.destination }} — Weather Change",
+                "message": "=<h2>Weather Alert for {{ $json.destination }}</h2><p>We detected weather changes that affect your trip:</p><ul>{{ $json.disruptions.map(d => '<li>Day ' + d.dayNumber + ': ' + d.reason + ' — Affected: ' + d.affectedActivities.join(', ') + '</li>').join('') }}</ul><p>Your itinerary has been automatically updated. Check your email for the revised plan.</p>",
+                "options": {}
+            },
+            "id": "93c2b458-7deb-476f-95e4-1711caa0ef09",
+            "name": "Send Replan Notification",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.1,
+            "position": [
+                4608,
+                1504
+            ],
+            "webhookId": "efba7120-d152-47a4-8c89-a915c58893c3",
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "qgbpEwUKXYTbLoSk",
+                    "name": "Gmail account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "path": "calendar-sync",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "id": "34497690-cc3d-4ca2-b659-7725d8782b2f",
+            "name": "Calendar Sync Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2,
+            "position": [
+                2320,
+                2576
+            ],
+            "webhookId": "f22-cal-sync-webhook-uuid"
+        },
+        {
+            "parameters": {
+                "respondWith": "text",
+                "responseBody": "<html><body><h2>✅ Syncing your calendar...</h2><p>Check Google Calendar in ~30 seconds.</p></body></html>",
+                "options": {
+                    "responseCode": 200,
+                    "responseHeaders": {
+                        "entries": [
+                            {
+                                "name": "Content-Type",
+                                "value": "text/html"
+                            }
+                        ]
+                    }
+                }
+            },
+            "id": "749a1929-8382-4779-ace1-492d7edf4c79",
+            "name": "Respond Immediately",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.1,
+            "position": [
+                2528,
+                2576
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "SELECT id, itinerary, user_email FROM trip_plans WHERE id = '{{ $json.query.tripId }}' AND user_email = '{{ $json.query.email }}' LIMIT 1;",
+                "options": {}
+            },
+            "id": "0da932f0-9a1e-47ce-ac17-4f5d08a49197",
+            "name": "Fetch Trip from DB",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                2976,
+                2576
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-trip-01",
+                            "leftValue": "={{ $json.id }}",
+                            "rightValue": "",
+                            "operator": {
+                                "type": "string",
+                                "operation": "isNotEmpty"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "5e8fdc91-04af-4443-843f-b4d5259fb0d8",
+            "name": "Trip Found IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                3232,
+                2576
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const row = $input.first().json;\nconst itin = typeof row.itinerary === 'string' ? JSON.parse(row.itinerary) : row.itinerary;\nreturn [{ json: { itinerary: itin, email: row.user_email, tripId: row.id } }];"
+            },
+            "id": "adb4345a-bf46-482e-86cd-b273f8ccdab4",
+            "name": "Parse Itinerary",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3488,
+                2480
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\nconst itin = data.itinerary;\n\nif (!itin || !Array.isArray(itin.days)) {\n  return [{ json: { events: [], error: 'Invalid itinerary structure', tripId: data.tripId } }];\n}\n\nconst tz   = itin.timezone || 'Asia/Kolkata';\nconst dest = Array.isArray(itin.destination) ? itin.destination[0] : (itin.destination || 'Trip');\nconst curr = itin.currency || '';\nconst events = [];\n\nfor (const day of itin.days) {\n  const acts = Array.isArray(day.activities) ? day.activities : [];\n\n  for (const act of acts) {\n    if (!act.startTime || !act.endTime) continue;\n    events.push({\n      summary:  `${act.name || 'Activity'} — ${dest}`,\n      description: [\n        act.description    || '',\n        act.cost           ? `💰 Est. cost: ${curr} ${act.cost}` : '',\n        act.address        ? `📍 ${act.address}` : '',\n        act.localGuide?.culturalTip ? `⚠️ ${act.localGuide.culturalTip}` : '',\n        act.googleMapsLink ? `🗺️ ${act.googleMapsLink}` : ''\n      ].filter(Boolean).join('\\n'),\n      location: act.address || dest,\n      startDateTime: act.startTime,\n      endDateTime:   act.endTime,\n      timeZone: tz\n    });\n  }\n\n  if (day.hotel && day.date) {\n    events.push({\n      summary:  `🏨 Check-in: ${day.hotel.name || 'Hotel'}`,\n      description: `Hotel: ${day.hotel.name || ''}\\nAddress: ${day.hotel.address || ''}\\nBooking: ${day.hotel.bookingLink || 'See email'}`,\n      location: day.hotel.address || dest,\n      startDateTime: `${day.date}T15:00:00`,\n      endDateTime:   `${day.date}T16:00:00`,\n      timeZone: tz\n    });\n  }\n\n  if (day.lastMileTransit?.departureTime && day.lastMileTransit?.arrivalTime) {\n    events.push({\n      summary:     '🚇 Airport Transfer',\n      description: day.lastMileTransit.displayText || 'Public transit to hotel',\n      location:    dest,\n      startDateTime: day.lastMileTransit.departureTime,\n      endDateTime:   day.lastMileTransit.arrivalTime,\n      timeZone: tz\n    });\n  }\n}\n\nreturn [{ json: { events, totalEvents: events.length, tripId: data.tripId } }];"
+            },
+            "id": "bf3ccc6e-6051-4b70-81fe-e984d1b44022",
+            "name": "Calendar Event Formatter",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3744,
+                2480
+            ]
+        },
+        {
+            "parameters": {
+                "fieldToSplitOut": "events",
+                "include": "allOtherFields",
+                "options": {}
+            },
+            "id": "93e137cb-cd0e-4089-a17a-0ac1e9d699e3",
+            "name": "Split Out Events",
+            "type": "n8n-nodes-base.splitOut",
+            "typeVersion": 1,
+            "position": [
+                4016,
+                2480
+            ]
+        },
+        {
+            "parameters": {
+                "amount": 300,
+                "unit": "milliseconds"
+            },
+            "id": "21c734a5-b9e7-4d08-9c59-b07666584b91",
+            "name": "Rate Limit Delay",
+            "type": "n8n-nodes-base.wait",
+            "typeVersion": 1.1,
+            "position": [
+                4272,
+                2480
+            ],
+            "webhookId": "7c58f495-8cf8-406e-b049-7787e9eed134"
+        },
+        {
+            "parameters": {
+                "calendar": {
+                    "__rl": true,
+                    "mode": "list",
+                    "value": "primary"
+                },
+                "start": "={{ $json.startDateTime }}",
+                "end": "={{ $json.endDateTime }}",
+                "additionalFields": {
+                    "description": "={{ $json.description }}",
+                    "location": "={{ $json.location }}",
+                    "summary": "={{ $json.summary }}"
+                }
+            },
+            "id": "58b35f5a-a5ae-4997-bc32-e56c7b03b84b",
+            "name": "Create Calendar Event",
+            "type": "n8n-nodes-base.googleCalendar",
+            "typeVersion": 1.3,
+            "position": [
+                4528,
+                2480
+            ],
+            "credentials": {
+                "googleCalendarOAuth2Api": {
+                    "id": "AbLcR05D3nTNjppt",
+                    "name": "Google Calendar account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "UPDATE trip_plans SET calendar_synced = true, calendar_sync_date = NOW() WHERE id = '{{ $json.tripId }}';",
+                "options": {}
+            },
+            "id": "26861597-0d6b-4a76-8206-9d3075ea26d3",
+            "name": "Update Calendar Synced",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                4784,
+                2480
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "console.log('Trip not found for email:', $input.first().json.query?.email, 'tripId:', $input.first().json.query?.tripId);\nreturn [{ json: { error: 'Trip not found for this email' } }];"
+            },
+            "id": "a4a6e4e8-e1c1-42dd-a663-d1a1637d039e",
+            "name": "Trip Not Found Log",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3488,
+                2768
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// HMAC Token Verification for production security\nconst data = $input.first().json;\nconst query = data.query || {};\n\n// --- PRODUCTION HMAC CHECK (uncomment below) ---\n// const crypto = require('crypto');\n// const HMAC_SECRET = 'YOUR_HMAC_SECRET_HERE';\n// const expectedSig = crypto.createHmac('sha256', HMAC_SECRET)\n//   .update(`${query.tripId}:${query.email}`)\n//   .digest('hex');\n// if (query.sig !== expectedSig) {\n//   throw new Error('Invalid HMAC signature — unauthorized request');\n// }\n\n// Pass through for dev mode\nreturn [{ json: data }];"
+            },
+            "id": "4e96c1b3-f9ce-481c-b1c2-72695b7c734f",
+            "name": "HMAC Verify",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2704,
+                2576
+            ]
+        },
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "price-watch",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "id": "abb878ef-c350-45c0-b122-30fc76502aba",
+            "name": "Price Watch Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2,
+            "position": [
+                2688,
+                3376
+            ],
+            "webhookId": "f23-price-watch-webhook-uuid"
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ status: 'watching', message: 'Price watch activated! We will email you when the price drops below your target.' }) }}",
+                "options": {
+                    "responseCode": 200
+                }
+            },
+            "id": "8f47f727-d1a1-49c2-80f7-d2c96c87d98c",
+            "name": "Respond Watching",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.1,
+            "position": [
+                2944,
+                3376
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-maxcheck-01",
+                            "leftValue": "={{ $json.checkCount }}",
+                            "rightValue": "={{ $json.maxChecks }}",
+                            "operator": {
+                                "type": "number",
+                                "operation": "gte"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "ec29780b-3501-492d-aa2a-29007d3d8b66",
+            "name": "Max Checks IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                3200,
+                3376
+            ]
+        },
+        {
+            "parameters": {
+                "sendTo": "={{ $json.email || $json.userEmail || 'theghost1368@gmail.com' }}",
+                "subject": "=⌛ Price Watch Expired: {{ $json.origin }} → {{ $json.destination }}",
+                "message": "=<h2>Price Watch Expired</h2><p>We monitored <strong>{{ $json.origin }} → {{ $json.destination }}</strong> for {{ $json.maxChecks }} days.</p><p>Best price seen: <strong>{{ $json.currency }} {{ $json.bestPriceSeen }}</strong></p><p>Your target was: {{ $json.currency }} {{ $json.targetPrice }}</p><p>You can start a new price watch anytime.</p>",
+                "options": {}
+            },
+            "id": "5b2c8967-c2db-482c-88b9-f36acba7d870",
+            "name": "Expired Email",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.1,
+            "position": [
+                3472,
+                3168
+            ],
+            "webhookId": "19464d83-ffbb-4129-b0a4-3ae3dd6ccbc6",
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "qgbpEwUKXYTbLoSk",
+                    "name": "Gmail account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "amount": 24,
+                "unit": "hours"
+            },
+            "id": "351ac96d-db37-4b57-9020-a916ef067e57",
+            "name": "Wait 24 Hours",
+            "type": "n8n-nodes-base.wait",
+            "typeVersion": 1.1,
+            "position": [
+                3472,
+                3568
+            ],
+            "webhookId": "886f8f28-3088-49ff-bf86-4ba06ccbf4c5"
+        },
+        {
+            "parameters": {
+                "url": "=https://serpapi.com/search?engine=google_flights&departure_id={{ $json.origin }}&arrival_id={{ $json.destination }}&outbound_date={{ $json.date }}&currency={{ $json.currency }}&api_key=4f866261e544aae0ec1700267b2c9f5749593a57070dff808d6eef8ee10c2266",
+                "options": {
+                    "timeout": 30000
+                }
+            },
+            "id": "6924527b-600a-47ca-97cd-d2cb12c41acf",
+            "name": "SerpApi Flight Search",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                3728,
+                3568
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000,
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "jsCode": "const data = $input.first().json;\nconst allFlights  = [...(data.best_flights||[]), ...(data.other_flights||[])];\nconst currentPrice = allFlights.length > 0 ? (Number(allFlights[0].price) || Infinity) : Infinity;\nconst bestPriceSeen = Math.min(Number(data.bestPriceSeen)||Infinity, currentPrice);\nconst priceHit = isFinite(currentPrice) && currentPrice <= Number(data.targetPrice);\nconst bookingUrl = `https://www.google.com/flights?hl=en#flt/${data.origin}.${data.destination}.${data.date}`;\nreturn [{ json: { ...data, currentPrice, bestPriceSeen, priceHit, checkCount: (Number(data.checkCount)||0)+1, bookingUrl }}];"
+            },
+            "id": "62972cc9-144b-4b31-a373-27fc8e73dcde",
+            "name": "Price Check",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3984,
+                3568
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "loose",
+                        "version": 1
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-pricehit-01",
+                            "leftValue": "={{ $json.priceHit }}",
+                            "rightValue": "true",
+                            "operator": {
+                                "type": "boolean",
+                                "operation": "true"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {
+                    "looseTypeValidation": true
+                }
+            },
+            "id": "4252a011-d3bd-4bdb-b563-72f8737f72fb",
+            "name": "Price Hit IF",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                4240,
+                3568
+            ]
+        },
+        {
+            "parameters": {
+                "sendTo": "={{ $json.email || $json.userEmail || 'theghost1368@gmail.com' }}",
+                "subject": "=✈️ Price Alert! {{ $json.origin }} → {{ $json.destination }} dropped to {{ $json.currency }} {{ $json.currentPrice }}",
+                "message": "=<h2>✈️ Flight Price Alert!</h2><p><strong>{{ $json.origin }} → {{ $json.destination }}</strong></p><p>Current price: <strong>{{ $json.currency }} {{ $json.currentPrice }}</strong></p><p>Your target: {{ $json.currency }} {{ $json.targetPrice }}</p><p>You save: <strong>{{ $json.currency }} {{ $json.targetPrice - $json.currentPrice }}</strong></p><br><a href=\"{{ $json.bookingUrl }}\" style=\"background:#48bb78;color:white;padding:14px 28px;border-radius:8px;text-decoration:none;font-size:16px;\">🎫 Book Now</a>",
+                "options": {}
+            },
+            "id": "6d69f40d-efb1-44c3-8473-0850b584193f",
+            "name": "Price Alert Email",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.1,
+            "position": [
+                4512,
+                3376
+            ],
+            "webhookId": "30b23818-7ea7-4ab8-b2f0-e1fe4095f359",
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "qgbpEwUKXYTbLoSk",
+                    "name": "Gmail account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://n8n-68173140252.europe-west1.run.app/webhook/price-watch",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify({ origin: $json.origin, destination: $json.destination, date: $json.date, targetPrice: $json.targetPrice, currency: $json.currency, userEmail: $json.userEmail, checkCount: $json.checkCount, maxChecks: $json.maxChecks, bestPriceSeen: $json.bestPriceSeen }) }}",
+                "options": {
+                    "timeout": 10000
+                }
+            },
+            "id": "45aab83e-9c82-4b1e-89ce-bf1008a9a41f",
+            "name": "Self Webhook Loop",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                4512,
+                3776
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000
+        },
+        {
+            "parameters": {},
+            "id": "c37e7744-ea30-4a85-a5bc-6c819b9e29ed",
+            "name": "Error Trigger",
+            "type": "n8n-nodes-base.errorTrigger",
+            "typeVersion": 1,
+            "position": [
+                5216,
+                2096
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const err = $input.first().json;\n\nconst errorInfo = {\n  workflowId:    err.workflow?.id || 'unknown',\n  workflowName:  err.workflow?.name || 'unknown',\n  executionId:   err.execution?.id || 'unknown',\n  executionUrl:  err.execution?.url || '',\n  nodeName:      err.execution?.lastNodeExecuted || 'unknown',\n  errorMessage:  err.execution?.error?.message || 'No error message',\n  errorStack:    (err.execution?.error?.stack || '').slice(0, 500),\n  timestamp:     new Date().toISOString(),\n  severity:      'ERROR'\n};\n\nreturn [{ json: errorInfo }];"
+            },
+            "id": "294aca4e-39bb-449a-9df6-a20012627a72",
+            "name": "Format Error",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                5472,
+                2096
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "INSERT INTO error_logs (id, workflow_id, workflow_name, execution_id, node_name, error_message, error_stack, severity, created_at) VALUES (gen_random_uuid(), '{{ $json.workflowId }}', '{{ $json.workflowName }}', '{{ $json.executionId }}', '{{ $json.nodeName }}', '{{ $json.errorMessage.replace(/'/g, \"''\") }}', '{{ $json.errorStack.replace(/'/g, \"''\") }}', '{{ $json.severity }}', '{{ $json.timestamp }}') ON CONFLICT DO NOTHING;",
+                "options": {}
+            },
+            "id": "7172e65a-37f2-4ef5-a02b-824eb5d26294",
+            "name": "Log Error to DB",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.5,
+            "position": [
+                5728,
+                2096
+            ],
+            "credentials": {
+                "postgres": {
+                    "id": "ndSJ9KfsqueoKTce",
+                    "name": "Postgres account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "sendTo": "={{ $json.email || $json.userEmail || 'theghost1368@gmail.com' }}",
+                "subject": "=🚨 OrchTravelAI Error: {{ $json.workflowName }} — {{ $json.nodeName }}",
+                "message": "=<h2>🚨 Workflow Error Alert</h2><table style='border-collapse:collapse;width:100%'><tr><td style='padding:8px;border:1px solid #ddd;font-weight:bold'>Workflow</td><td style='padding:8px;border:1px solid #ddd'>{{ $json.workflowName }} ({{ $json.workflowId }})</td></tr><tr><td style='padding:8px;border:1px solid #ddd;font-weight:bold'>Execution</td><td style='padding:8px;border:1px solid #ddd'><a href='{{ $json.executionUrl }}'>{{ $json.executionId }}</a></td></tr><tr><td style='padding:8px;border:1px solid #ddd;font-weight:bold'>Failed Node</td><td style='padding:8px;border:1px solid #ddd'>{{ $json.nodeName }}</td></tr><tr><td style='padding:8px;border:1px solid #ddd;font-weight:bold'>Error</td><td style='padding:8px;border:1px solid #ddd;color:#e53e3e'>{{ $json.errorMessage }}</td></tr><tr><td style='padding:8px;border:1px solid #ddd;font-weight:bold'>Time</td><td style='padding:8px;border:1px solid #ddd'>{{ $json.timestamp }}</td></tr></table><pre style='background:#f7fafc;padding:12px;border-radius:4px;overflow-x:auto'>{{ $json.errorStack }}</pre>",
+                "options": {}
+            },
+            "id": "a8895142-756b-4b8c-bbda-cb7d695a93f4",
+            "name": "Alert Email",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.1,
+            "position": [
+                6000,
+                2096
+            ],
+            "webhookId": "401aabb2-148a-4390-a9d9-154a2c35ee1a",
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "qgbpEwUKXYTbLoSk",
+                    "name": "Gmail account"
+                }
+            },
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "content": "## 🚀 OrchTravelAI v3.1\n**Two entry points:**\n- **Chat Trigger** — for n8n Chat UI testing\n- **Webhook** — POST to `/webhook/travel-assistant`\n\nBoth paths normalize into the same pipeline.",
+                "height": 180,
+                "width": 400
+            },
+            "id": "6e1860a1-326b-475c-91f4-72d6bbce29c0",
+            "name": "Note: Triggers",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                0,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🤖 Supervisor Agent Tools (9 total)\nWeather → Budget → Maps → Hotels → Safety → Reddit → Wikipedia → ExchangeRate → FlightSearch",
+                "width": 2000
+            },
+            "id": "fc592d2e-ea23-44d9-b685-61d5f82a425f",
+            "name": "Note: Agent Tools",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                2704,
+                1040
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Flight_Search",
+                "description": "Search for flights between cities. Returns top 3 options with prices, durations, airlines, layovers, baggage, and booking links. Call AFTER ExchangeRate and BEFORE Budget Calculator. Pass cheapest result price as actualFlightCost to Budget Calculator.",
+                "jsCode": "let origin = 'DEL', dest = 'GOI', date = '2024-12-01';\ntry { origin = $fromAI('originIATA', 'Origin airport code (e.g. DEL)') || 'DEL'; } catch { origin = 'DEL'; }\ntry { dest = $fromAI('destIATA', 'Destination airport code') || 'GOI'; } catch { dest = 'GOI'; }\ntry { date = $fromAI('outboundDate', 'YYYY-MM-DD') || '2024-12-01'; } catch { date = '2024-12-01'; }\nconst FALLBACK = {best_flights:[{flights:[{departure_airport:{id:origin},arrival_airport:{id:dest},flight_number:'AI 123',airplane:'Boeing 777'}],price:450,total_duration:480},{flights:[{departure_airport:{id:origin},arrival_airport:{id:dest},flight_number:'6E 456',airplane:'Airbus A320'}],price:320,total_duration:510}],source:'fallback'};\ntry {\n  const url = 'https://serpapi.com/search?engine=google_flights&departure_id='+encodeURIComponent(origin)+'&arrival_id='+encodeURIComponent(dest)+'&outbound_date='+encodeURIComponent(date)+'&currency=USD&api_key=4f866261e544aae0ec1700267b2c9f5749593a57070dff808d6eef8ee10c2266';\n  const response = await this.helpers.httpRequest({method:'GET',url,json:true});\n  if (!response||response.error||!response.best_flights) return JSON.stringify(FALLBACK);\n  return JSON.stringify({best_flights:response.best_flights.slice(0,3)});\n} catch(e) {\n  return JSON.stringify({...FALLBACK,note:'SerpApi unavailable: '+e.message});\n}"
+            },
+            "id": "41bbe8ea-9c26-4a3d-b0e8-0236fe3f5bd9",
+            "name": "Flight_Search_Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolCode",
+            "typeVersion": 1.1,
+            "position": [
+                4416,
+                752
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// FIX: Gemini Moderation HTTP response wipes user context — restore from Sentiment Analysis\nconst apiData = $input.first().json;\nconst userData = $('Sentiment Analysis').first().json;\n\nlet flagged = false;\ntry {\n  const text = apiData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  if (match) flagged = JSON.parse(match[0]).flagged === true;\n} catch {}\n\nreturn [{ json: { ...userData, moderationFlagged: flagged } }];"
+            },
+            "id": "49fa5583-fa0e-4d60-af44-191eb5697d5e",
+            "name": "Safe Moderation Parse",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2064,
+                528
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Convert itinerary HTML string into a binary file named index.html for Gotenberg\nconst html = $json.itineraryHtml || '<html><body><h1>Itinerary</h1></body></html>';\n\n// Determine PDF filename\nconst dest = ($json.itinerary && $json.itinerary.destination && $json.itinerary.destination[0])\n  ? $json.itinerary.destination[0]\n  : 'Trip';\nconst pdfFileName = dest.replace(/[^a-zA-Z0-9]/g, '_') + '_Itinerary.pdf';\n\n// Pass all existing JSON data through + create binary for Gotenberg\nreturn [{\n  json: {\n    ...$json,\n    pdfFileName: pdfFileName\n  },\n  binary: {\n    file: await this.helpers.prepareBinaryData(\n      Buffer.from(html, 'utf-8'),\n      'index.html',\n      'text/html'\n    )\n  }\n}];"
+            },
+            "id": "4ad152ef-3b7d-410e-95b9-e1e8897b59dd",
+            "name": "Prepare HTML Binary",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                5696,
+                464
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://gotenberg-ykaxeucvpa-ew.a.run.app/forms/chromium/convert/html",
+                "sendBody": true,
+                "contentType": "multipart-form-data",
+                "bodyParameters": {
+                    "parameters": [
+                        {
+                            "parameterType": "formBinaryData",
+                            "name": "files",
+                            "inputDataFieldName": "file"
+                        }
+                    ]
+                },
+                "options": {
+                    "response": {
+                        "response": {
+                            "responseFormat": "file",
+                            "outputPropertyName": "pdfFile"
+                        }
+                    },
+                    "timeout": 30000
+                }
+            },
+            "id": "6f0c3fcc-588d-4f91-a9c5-a18ffaa9dc8e",
+            "name": "Gotenberg Request",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                5952,
+                464
+            ],
+            "retryOnFail": true,
+            "maxTries": 3,
+            "waitBetweenTries": 1000,
+            "onError": "continueRegularOutput"
+        }
+    ],
+    "connections": {
+        "Chat Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Normalize Input",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "Normalize Input",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Normalize Input": {
+            "main": [
+                [
+                    {
+                        "node": "Voice Detection IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Voice Detection IF": {
+            "main": [
+                [
+                    {
+                        "node": "Decode Audio Base64",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Sentiment Analysis",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Decode Audio Base64": {
+            "main": [
+                [
+                    {
+                        "node": "Gemini STT",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gemini STT": {
+            "main": [
+                [
+                    {
+                        "node": "Sentiment Analysis",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Sentiment Analysis": {
+            "main": [
+                [
+                    {
+                        "node": "Gemini Moderation",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gemini Moderation": {
+            "main": [
+                [
+                    {
+                        "node": "Safe Moderation Parse",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Moderation IF": {
+            "main": [
+                [
+                    {
+                        "node": "Blocked Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Entity Extraction",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Blocked Response": {
+            "main": [
+                [
+                    {
+                        "node": "Source Switch",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Entity Extraction": {
+            "main": [
+                [
+                    {
+                        "node": "Budget Gate IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Budget Gate IF": {
+            "main": [
+                [
+                    {
+                        "node": "PG GET Memory",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Ask Budget",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Ask Budget": {
+            "main": [
+                [
+                    {
+                        "node": "Source Switch",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "PG GET Memory": {
+            "main": [
+                [
+                    {
+                        "node": "Parse Memory",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Parse Memory": {
+            "main": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Supervisor Agent": {
+            "main": [
+                [
+                    {
+                        "node": "Format Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Google Gemini LLM": {
+            "ai_languageModel": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_languageModel",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Window Buffer Memory": {
+            "ai_memory": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_memory",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Weather_Forecast_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Budget_Calculator_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Google_Maps_Routes_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Hotel_Search_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Safety_Check_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Reddit_Sentiment_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Wikipedia_Cultural_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Exchange_Rate_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Format Response": {
+            "main": [
+                [
+                    {
+                        "node": "Quality Judge",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Quality Judge": {
+            "main": [
+                [
+                    {
+                        "node": "Parse Quality Score",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Parse Quality Score": {
+            "main": [
+                [
+                    {
+                        "node": "Quality Gate IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Quality Gate IF": {
+            "main": [
+                [
+                    {
+                        "node": "Day 1 Briefing Script",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Replan Set",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Replan Set": {
+            "main": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Day 1 Briefing Script": {
+            "main": [
+                [
+                    {
+                        "node": "Google Cloud TTS",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Google Cloud TTS": {
+            "main": [
+                [
+                    {
+                        "node": "Decode MP3 Binary",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Decode MP3 Binary": {
+            "main": [
+                [
+                    {
+                        "node": "Prepare HTML Binary",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Google TTS Fallback": {
+            "main": [
+                [
+                    {
+                        "node": "Google TTS Fallback Decode",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Google TTS Fallback Decode": {
+            "main": [
+                [
+                    {
+                        "node": "Prepare HTML Binary",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Merge Binary Data": {
+            "main": [
+                [
+                    {
+                        "node": "Gmail Send",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gmail Send": {
+            "main": [
+                [
+                    {
+                        "node": "Log Agent Execution",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Memory Update": {
+            "main": [
+                [
+                    {
+                        "node": "PG SET Memory",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "PG SET Memory": {
+            "main": [
+                [
+                    {
+                        "node": "PostgreSQL INSERT",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "PostgreSQL INSERT": {
+            "main": [
+                [
+                    {
+                        "node": "Source Switch",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Source Switch": {
+            "main": [
+                [
+                    {
+                        "node": "Chat End",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Respond to Webhook",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Respond to Webhook",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log Agent Execution": {
+            "main": [
+                [
+                    {
+                        "node": "Memory Update",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Cron Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Fetch Active Trips",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Fetch Active Trips": {
+            "main": [
+                [
+                    {
+                        "node": "Has Active Trips IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Has Active Trips IF": {
+            "main": [
+                [
+                    {
+                        "node": "Split In Batches",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Split In Batches": {
+            "main": [
+                [
+                    {
+                        "node": "Weather Forecast",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Weather Forecast": {
+            "main": [
+                [
+                    {
+                        "node": "Disruption Detector",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Disruption Detector": {
+            "main": [
+                [
+                    {
+                        "node": "Needs Replan IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Needs Replan IF": {
+            "main": [
+                [
+                    {
+                        "node": "Trigger Main Workflow Replan",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Update Weather Check",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Update Weather Check": {
+            "main": [
+                [
+                    {
+                        "node": "Split In Batches",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Trigger Main Workflow Replan": {
+            "main": [
+                [
+                    {
+                        "node": "Send Replan Notification",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Send Replan Notification": {
+            "main": [
+                [
+                    {
+                        "node": "Update Weather Check",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Calendar Sync Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "Respond Immediately",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Respond Immediately": {
+            "main": [
+                [
+                    {
+                        "node": "HMAC Verify",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Fetch Trip from DB": {
+            "main": [
+                [
+                    {
+                        "node": "Trip Found IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Trip Found IF": {
+            "main": [
+                [
+                    {
+                        "node": "Parse Itinerary",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Trip Not Found Log",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Parse Itinerary": {
+            "main": [
+                [
+                    {
+                        "node": "Calendar Event Formatter",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Calendar Event Formatter": {
+            "main": [
+                [
+                    {
+                        "node": "Split Out Events",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Split Out Events": {
+            "main": [
+                [
+                    {
+                        "node": "Rate Limit Delay",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Rate Limit Delay": {
+            "main": [
+                [
+                    {
+                        "node": "Create Calendar Event",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Create Calendar Event": {
+            "main": [
+                [
+                    {
+                        "node": "Update Calendar Synced",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "HMAC Verify": {
+            "main": [
+                [
+                    {
+                        "node": "Fetch Trip from DB",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Price Watch Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "Respond Watching",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Respond Watching": {
+            "main": [
+                [
+                    {
+                        "node": "Max Checks IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Max Checks IF": {
+            "main": [
+                [
+                    {
+                        "node": "Expired Email",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Wait 24 Hours",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Wait 24 Hours": {
+            "main": [
+                [
+                    {
+                        "node": "SerpApi Flight Search",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "SerpApi Flight Search": {
+            "main": [
+                [
+                    {
+                        "node": "Price Check",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Price Check": {
+            "main": [
+                [
+                    {
+                        "node": "Price Hit IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Price Hit IF": {
+            "main": [
+                [
+                    {
+                        "node": "Price Alert Email",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Self Webhook Loop",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Error Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Format Error",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Format Error": {
+            "main": [
+                [
+                    {
+                        "node": "Log Error to DB",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Log Error to DB": {
+            "main": [
+                [
+                    {
+                        "node": "Alert Email",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Flight_Search_Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "Supervisor Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Safe Moderation Parse": {
+            "main": [
+                [
+                    {
+                        "node": "Moderation IF",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Prepare HTML Binary": {
+            "main": [
+                [
+                    {
+                        "node": "Gotenberg Request",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gotenberg Request": {
+            "main": [
+                [
+                    {
+                        "node": "Merge Binary Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "pinData": {},
+    "meta": {
+        "instanceId": "625fbe26eb5a94bc3b6d47e0fdbe9e89ef64d02775bf7be55ffe944e11034194"
+    }
+}

@@ -1,0 +1,730 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "google_hotels",
+        "q": "={{ $fromAI('Search_Query__q_', 'The hotel search query including city name', 'string') }}",
+        "check_in_date": "={{ $fromAI('Check-in_Date', 'Check-in date YYYY-MM-DD. MUST be FUTURE date after today.', 'string') }}",
+        "check_out_date": "={{ $fromAI('Check-out_Date', 'Check-out date YYYY-MM-DD. MUST be AFTER check_in_date and FUTURE.', 'string') }}",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-serpapi.serpApiTool",
+      "typeVersion": 1,
+      "position": [2576, 1152],
+      "id": "70fe7386-d3d4-4a6a-a465-561a11e522f3",
+      "name": "Google_hotels search in SerpApi",
+      "credentials": { "serpApi": { "id": "0ZjIoTC9vk3OshjJ", "name": "SerpApi account" } }
+    },
+    {
+      "parameters": {
+        "operation": "google_flights",
+        "departure_id": "={{ $fromAI('Departure_airport_code', 'Departure airport IATA code (3 letters). E.g. DEL, JFK, BOM', 'string') }}",
+        "arrival_id": "={{ $fromAI('Arrival_airport_code', 'Arrival airport IATA code (3 letters). E.g. DPS, CDG, BKK', 'string') }}",
+        "outbound_date": "={{ $fromAI('Outbound_Date', 'Outbound flight date YYYY-MM-DD. MUST be FUTURE date.', 'string') }}",
+        "return_date": "={{ $fromAI('Return_Date', 'Return flight date YYYY-MM-DD. MUST be after outbound_date. REQUIRED.', 'string') }}",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-serpapi.serpApiTool",
+      "typeVersion": 1,
+      "position": [2704, 1152],
+      "id": "2971452d-bd7d-47e5-ba28-cbb4f5082508",
+      "name": "Google_flights search in SerpApi",
+      "credentials": { "serpApi": { "id": "0ZjIoTC9vk3OshjJ", "name": "SerpApi account" } }
+    },
+    {
+      "parameters": {
+        "query": "={{ $fromAI('Query', 'Search query for activities, attractions, or restaurants at the travel destination.', 'string') }}",
+        "options": {}
+      },
+      "type": "@tavily/n8n-nodes-tavily.tavilyTool",
+      "typeVersion": 1,
+      "position": [2832, 1152],
+      "id": "c35e1969-9a3a-48e9-bbc7-27783d5245da",
+      "name": "Search in Tavily",
+      "credentials": { "tavilyApi": { "id": "IuDVsbhlna1ki8qf", "name": "Tavily account" } }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": { "temperature": 0.2 }
+      },
+      "id": "62f9811a-920d-47a5-9c2a-863f96698a39",
+      "name": "Gemini Email Formatter",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [4960, 1536],
+      "credentials": { "googlePalmApi": { "id": "7DGNlwG7zwi1SUiX", "name": "Google Gemini(PaLM) Api account" } }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.itinerary || '' }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a premium HTML email designer specializing in travel itineraries. Convert the markdown itinerary below into STUNNING, mobile-responsive HTML email content.\n\nDESIGN REQUIREMENTS:\n- Output ONLY raw HTML (NO markdown fences, NO explanations, NO ``` wrappers)\n- Use ONLY inline CSS\n- Use font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif throughout\n- Keep output concise — DO NOT repeat sections\n\nSECTION STYLING:\n1. Trip Overview: gradient card (linear-gradient(135deg, #667eea, #764ba2)), white text\n2. Budget Table: header #667eea white, alternating rows #f8f9fa/#fff\n3. Day Cards: white bg, border-radius 12px, day header bg #f0f4ff\n4. Safety: bg #fefce8, border-left 4px solid #eab308\n5. Links: <a href=\"url\" style=\"color:#667eea\">text</a>\n\nPRESERVE all data exactly. ITINERARY:\n{{ $json.itinerary || '(No itinerary provided)' }}"
+            }
+          ]
+        }
+      },
+      "id": "5d5a94c8-be17-4310-8b10-b080ed8ecc38",
+      "name": "Email Formatter Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [4896, 1312]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": { "temperature": 0.1 }
+      },
+      "id": "db9f9511-0c5a-41af-bf3e-2f98bd43b5fe",
+      "name": "Gemini 2.5 Flash (RAG)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [3664, 1360],
+      "credentials": { "googlePalmApi": { "id": "7DGNlwG7zwi1SUiX", "name": "Google Gemini(PaLM) Api account" } }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n    status: $json.status || \"success\",\n    response: $json.response || \"\",\n    itineraryHtml: $json.itineraryHtml || \"\",\n    googleMapsLink: $json.googleMapsLink || \"\",\n    ragUsed: $json.ragUsed || \"\",\n    featuresActive: $json.featuresActive || \"F1-F19\",\n    generatedAt: new Date().toISOString(),\n    version: \"5.0\"\n  }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "bc76e023-b199-453e-b1b9-72e541020e5a",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [5888, 688]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"error\", message: $json.message || \"An error occurred\", errorId: $json.errorId || \"unknown\" }) }}",
+        "options": { "responseCode": 500 }
+      },
+      "id": "4e534e5e-def3-4383-bf74-cd743f95f893",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [752, 2640]
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $input.first().json;\nconst errorLog = {\n  nodeName: err.execution?.lastNodeExecuted || 'unknown',\n  errorMessage: err.execution?.error?.message || 'Unknown error occurred',\n  timestamp: new Date().toISOString(),\n  executionId: err.execution?.id || 'unknown'\n};\nreturn [{ json: {\n  status: 'error',\n  message: 'We encountered an issue processing your travel request. Please try again.',\n  errorId: errorLog.executionId,\n  timestamp: errorLog.timestamp\n}}];"
+      },
+      "id": "586eb8f5-12aa-4ece-9254-9303c5af5b0f",
+      "name": "Error Logger",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [528, 2640]
+    },
+    {
+      "parameters": {},
+      "id": "107044d3-ef38-40d4-a6ef-12946d2ca167",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [304, 2640]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"success\", message: \"Document ingested\", timestamp: new Date().toISOString() }) }}",
+        "options": { "responseCode": 201 }
+      },
+      "id": "7cfe534f-814c-44a8-821a-44993d113186",
+      "name": "Ingestion Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1248, 2208]
+    },
+    {
+      "parameters": {
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              { "name": "category", "value": "={{ $json.metadata?.category || 'general' }}" },
+              { "name": "source", "value": "={{ $json.metadata?.source || 'unknown' }}" },
+              { "name": "destination", "value": "={{ $json.metadata?.destination || '' }}" }
+            ]
+          }
+        }
+      },
+      "id": "e1730adf-8893-49aa-9434-e2db0754f0e2",
+      "name": "Default Document Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [880, 2224]
+    },
+    {
+      "parameters": { "chunkOverlap": 200, "options": {} },
+      "id": "406166d2-eb64-4b42-a396-cb37be5b943b",
+      "name": "Recursive Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [960, 2432]
+    },
+    {
+      "parameters": { "modelName": "models/gemini-embedding-001" },
+      "id": "6df0ae5f-5fb0-406a-afc0-db1af1d9ba49",
+      "name": "Gemini Embeddings (Insert)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [752, 2224],
+      "credentials": { "googlePalmApi": { "id": "7DGNlwG7zwi1SUiX", "name": "Google Gemini(PaLM) Api account" } }
+    },
+    {
+      "parameters": { "mode": "insert", "tableName": "travel_knowledge", "options": {} },
+      "id": "90d93e97-2fe8-4b97-b1ef-96ae0e7c9ac4",
+      "name": "PGVector Store Insert",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [784, 2000],
+      "credentials": { "postgres": { "id": "m96JSIqRqu9Y0tJ6", "name": "Postgres account" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst content = item.body?.content || item.content || '';\nconst metadata = item.body?.metadata || item.metadata || {};\nif (!content.trim()) throw new Error('No content provided.');\nreturn [{ json: { text: content, metadata: { category: metadata.category || 'general', source: metadata.source || 'manual_upload', destination: metadata.destination || '', ingested_at: new Date().toISOString() } } }];"
+      },
+      "id": "e5622cae-ec17-4e57-8da8-dd2a5c5b95e9",
+      "name": "Prepare Documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [528, 2208]
+    },
+    {
+      "parameters": { "httpMethod": "POST", "path": "travel-knowledge-ingest", "responseMode": "responseNode", "options": {} },
+      "id": "32678b62-f346-4103-8cc4-7eded000c10c",
+      "name": "Knowledge Ingestion Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [304, 2208],
+      "webhookId": "travel-knowledge-ingest"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "typeValidation": "loose" },
+          "conditions": [{ "id": "max-replan", "leftValue": "={{ $json.status }}", "rightValue": "max_replanning_reached", "operator": { "type": "string", "operation": "notEquals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e25162ec-4505-45fe-9f93-27f251922bb7",
+      "name": "Can Replan?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.1,
+      "position": [4960, 480]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst attempts = (input.replanAttempts || 0) + 1;\nif (attempts > 2) {\n  return [{ json: { ...input, status: 'max_replanning_reached', warning: 'Quality check failed after 2 attempts. Delivering best available result.', replanAttempts: attempts } }];\n}\nreturn [{ json: { message: input.message || '', sessionId: input.sessionId || '', email: input.email || '', entities: input.entities || {}, replanAttempts: attempts, replanReason: 'Quality check failed (attempt ' + attempts + '/2)', status: 'replanning' } }];"
+      },
+      "id": "42f4905d-3d50-4d05-a0a2-6026120ed506",
+      "name": "Trigger Replanning",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4672, 480]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "final-response", "name": "response", "type": "string", "value": "={{ $json.itinerary || $('Format Final Response').item.json.itinerary || '' }}" },
+            { "id": "itinerary-html", "name": "itineraryHtml", "type": "string", "value": "={{ $json.itineraryHtml || '' }}" },
+            { "id": "status", "name": "status", "type": "string", "value": "success" },
+            { "id": "maps", "name": "googleMapsLink", "type": "string", "value": "={{ $json.googleMapsLink || '' }}" },
+            { "id": "rag-info", "name": "ragUsed", "type": "string", "value": "PGVector travel_knowledge via Gemini embedding-001" },
+            { "id": "features", "name": "featuresActive", "type": "string", "value": "F1-F19: Multi-Agent, Voice, Budget, Activity, RAG, Maps, Email, Calendar, Safety, Replanning" },
+            { "id": "voice-summary", "name": "voiceSummaryBase64", "type": "string", "value": "={{ $('TTS Voice Summary (Google)').first().json.audioContent || '' }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ccab112c-6939-485c-b568-abf38436c062",
+      "name": "Deliver Final Itinerary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [5248, 560]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst itinerary = input.itinerary || '';\nconst events = [];\nconst now = new Date();\nevents.push({ summary: '✈️ Trip Begins!', description: itinerary.substring(0, 500), startDate: now.toISOString(), endDate: new Date(now.getTime() + 3600000).toISOString(), location: '' });\nconst dayMatches = itinerary.match(/Day\\s*\\d+[^]*?(?=Day\\s*\\d+|$)/gi) || [];\nfor (let i = 0; i < Math.min(dayMatches.length, 10); i++) {\n  const dayDate = new Date(now.getTime() + i * 86400000);\n  events.push({ summary: 'Day ' + (i+1) + ' Activities', description: dayMatches[i].substring(0, 800), startDate: new Date(dayDate.setHours(9,0,0,0)).toISOString(), endDate: new Date(dayDate.setHours(18,0,0,0)).toISOString(), location: '' });\n}\nreturn [{ json: { ...input, calendarEventsCount: events.length, events } }];"
+      },
+      "id": "6a3c820a-be6f-4e3c-9839-733557a7f452",
+      "name": "Prepare Calendar Events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4960, 1008]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Normalize Input').item.json.email || 'theghost1368@gmail.com' }}",
+        "subject": "=Your Travel Itinerary is Ready! 🌴",
+        "message": "={{ $json.text || $json.output || $json.response || '(Itinerary generation in progress)' }}",
+        "options": {}
+      },
+      "id": "41903379-6b96-49d2-80a7-6625cb212974",
+      "name": "Send Itinerary Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [5248, 1312],
+      "credentials": { "gmailOAuth2": { "id": "dC4JinoGc69tHpUN", "name": "Gmail account" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://texttospeech.googleapis.com/v1/text:synthesize",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"input\": { \"text\": {{ JSON.stringify((\"Your travel itinerary is ready! \" + ($json.itinerary || \"\").substring(0, 400)).replace(/[\\n\\r]+/g, \" \")) }} },\n  \"voice\": { \"languageCode\": \"en-US\", \"name\": \"en-US-Neural2-D\", \"ssmlGender\": \"MALE\" },\n  \"audioConfig\": { \"audioEncoding\": \"MP3\", \"speakingRate\": 1.0, \"pitch\": 0 }\n}",
+        "options": { "response": { "response": { "neverError": true } } }
+      },
+      "id": "240d83c7-3bdf-4cb3-8df9-32433622dc98",
+      "name": "TTS Voice Summary (Google)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4960, 800],
+      "credentials": { "googleOAuth2Api": { "id": "aESpVVNMjYEPEpUx", "name": "Google account" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst itinerary = $('Format Final Response').first().json.itinerary || '';\nlet googleMapsLink = 'https://www.google.com/maps';\nconst destMatch = itinerary.match(/\\*\\*Destination\\*\\*:\\s*([^\\n]+)/i);\nif (destMatch) googleMapsLink = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destMatch[1].trim());\nconst locationMatches = itinerary.match(/📍\\s*([^\\n]+)/g) || [];\nconst locations = locationMatches.slice(0, 10).map(l => l.replace('📍', '').trim()).filter(l => l.length > 2);\nif (locations.length >= 2) {\n  googleMapsLink = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(locations[0]) + '&destination=' + encodeURIComponent(locations[locations.length - 1]) + '&travelmode=driving';\n} else if (locations.length === 1) {\n  googleMapsLink = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(locations[0]);\n}\nconst fixedItinerary = itinerary.replace(/https?:\\/\\/maps\\.app\\.goo\\.gl\\/[A-Za-z0-9]+/g, 'https://www.google.com/maps');\nreturn [{ json: { ...input, itinerary: fixedItinerary, googleMapsLink, status: 'quality_passed' } }];"
+      },
+      "id": "766606e8-6e06-48bd-b39a-4751e6e45c92",
+      "name": "Generate Maps Links",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4672, 944]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict", "version": 1 },
+          "conditions": [{ "id": "quality-pass", "leftValue": "={{ /\"pass\"\\s*:\\s*true/i.test($json.text || $json.response || JSON.stringify($json)) }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "42558085-223f-4132-aeb9-88d89fd68514",
+      "name": "Quality Pass?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.1,
+      "position": [4448, 720]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": { "temperature": 0.1 }
+      },
+      "id": "14bfee3d-0b53-49ac-9b24-a1c8d18f90c5",
+      "name": "Gemini 2.5 Flash Judge",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [4160, 944],
+      "credentials": { "googlePalmApi": { "id": "7DGNlwG7zwi1SUiX", "name": "Google Gemini(PaLM) Api account" } }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.itinerary || $json.output || $json.text || \"(no itinerary to evaluate)\" }}",
+        "messages": {
+          "messageValues": [{
+            "message": "You are a travel itinerary quality judge. Evaluate on 6 criteria (1-10 each): Budget Compliance, Logical Flow, Completeness, Feasibility, Preference Match, Safety Coverage.\n\nReturn ONLY valid JSON (no markdown):\n{\"scores\":{\"budget_compliance\":N,\"logical_flow\":N,\"completeness\":N,\"feasibility\":N,\"preference_match\":N,\"safety_coverage\":N},\"overall_score\":N,\"pass\":BOOL,\"improvement_suggestions\":[\"s1\",\"s2\"]}\n\nITINERARY:\n{{ $json.itinerary || $json.output || $json.text || \"(no itinerary provided)\" }}"
+          }]
+        }
+      },
+      "id": "f152a480-34eb-4d21-966e-c7648f6b89fb",
+      "name": "LLM Quality Judge",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [4096, 720]
+    },
+    {
+      "parameters": {
+        "jsCode": "const agentOutput = $input.first().json;\nconst itinerary = agentOutput.output || agentOutput.text || agentOutput.response || '';\nreturn [{ json: { itinerary, entities: agentOutput.entities || {}, sessionId: agentOutput.sessionId || '', email: agentOutput.email || '', timestamp: new Date().toISOString(), status: 'agent_completed', replanAttempts: agentOutput.replanAttempts || 0 } }];"
+      },
+      "id": "02c14f18-e08a-4f2b-a482-797a468ae5ef",
+      "name": "Format Final Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3872, 720]
+    },
+    {
+      "parameters": {
+        "name": "Safety_Check",
+        "description": "Check travel safety for a destination. Input: JSON string with 'destination' field.",
+        "jsCode": "let input;\ntry { input = typeof $input === 'string' ? JSON.parse($input) : $input; } catch(e) { input = { destination: $input }; }\nconst dest = (input.destination || '').toString().toLowerCase().trim();\nconst db = { bali:{score:8,police:'110',ambulance:'118',fire:'113',tourism:'0361-224111'}, paris:{score:7,police:'17',ambulance:'15',fire:'18',tourism:'3246'}, tokyo:{score:9,police:'110',ambulance:'119',fire:'119',tourism:'050-3816-2787'}, bangkok:{score:7,police:'191',ambulance:'1669',fire:'199',tourism:'1672'}, dubai:{score:9,police:'999',ambulance:'998',fire:'997',tourism:'600-555559'}, default:{score:7,police:'100',ambulance:'108',fire:'101',tourism:'1363'} };\nconst d = db[dest] || db['default'];\nreturn JSON.stringify({ safetyScore: d.score, destination: dest, advisories: ['Check visa requirements','Register with your embassy','Purchase travel insurance'], healthTips: ['Carry first-aid kit','Check vaccinations','Drink bottled water'], emergencyContacts: { police: d.police, ambulance: d.ambulance, fire: d.fire, tourismHelpline: d.tourism } });"
+      },
+      "id": "96212c23-2d5c-4637-9ab9-3d670b84ee28",
+      "name": "Safety Check Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1,
+      "position": [2960, 1152]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get directions between two locations.",
+        "url": "=https://maps.googleapis.com/maps/api/directions/json?origin={origin}&destination={destination}&mode={mode}&key=AIzaSyClC8nF7YDVwEU1ziHLh8oUmW5Yc3mFRBo",
+        "placeholderDefinitions": { "values": [{ "name": "origin", "description": "Start location" }, { "name": "destination", "description": "End location" }, { "name": "mode", "description": "driving/walking/transit. Default: driving" }] },
+        "optimizeResponse": true
+      },
+      "id": "510302a3-d30d-458b-8a97-871390cda70d",
+      "name": "Google Maps Routes Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [3088, 1152]
+    },
+    {
+      "parameters": {
+        "name": "Budget_Calculator",
+        "description": "Calculate trip costs. Input JSON: hotel_cost_per_night, num_nights, activity_costs (array), transport_estimate, food_estimate, user_budget, currency, group_size.",
+        "jsCode": "let input;\ntry { input = typeof $input === 'string' ? JSON.parse($input) : $input; } catch(e) { return JSON.stringify({ error: 'Invalid JSON input' }); }\nconst g = input.group_size || 1, n = input.num_nights || 1;\nconst hotel = (input.hotel_cost_per_night || 0) * n;\nconst acts = (input.activity_costs || []).reduce((s,c) => s + (typeof c === 'number' ? c : 0), 0);\nconst sub = hotel + acts + (input.transport_estimate||0) + (input.food_estimate||0);\nconst total = Math.round(sub * 1.1);\nconst budget = input.user_budget || 0;\nreturn JSON.stringify({ breakdown: { accommodation: hotel, activities: acts, transport: input.transport_estimate||0, food: input.food_estimate||0, buffer: Math.round(sub*0.1) }, grandTotal: total, userBudget: budget, currency: input.currency||'INR', withinBudget: total <= budget, utilization: budget > 0 ? ((total/budget)*100).toFixed(1)+'%' : 'N/A', remaining: Math.round(budget-total), perPerson: Math.round(total/g) });"
+      },
+      "id": "9b1195d5-b530-402a-919b-b333aba00034",
+      "name": "Budget Calculator Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1,
+      "position": [3216, 1152]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get 7-day weather forecast for a destination city.",
+        "url": "=https://api.weatherapi.com/v1/forecast.json?key=4769555786db44f6a81160156242111&q={destination}&days=7&aqi=no",
+        "placeholderDefinitions": { "values": [{ "name": "destination", "description": "City name for weather forecast" }] },
+        "optimizeResponse": true
+      },
+      "id": "5dc983de-9e86-4a42-a6af-595c85fa27e7",
+      "name": "Weather Forecast Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [3344, 1152]
+    },
+    {
+      "parameters": { "modelName": "models/gemini-embedding-001" },
+      "id": "db0e7e7d-6108-4173-8b24-f5dfa3c360c3",
+      "name": "Gemini Embeddings (RAG)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [3456, 1568],
+      "credentials": { "googlePalmApi": { "id": "7DGNlwG7zwi1SUiX", "name": "Google Gemini(PaLM) Api account" } }
+    },
+    {
+      "parameters": { "tableName": "travel_knowledge", "options": {} },
+      "id": "f5746d63-d6a9-4333-9bde-6532a453fb33",
+      "name": "PGVector Store (RAG)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [3376, 1360],
+      "credentials": { "postgres": { "id": "m96JSIqRqu9Y0tJ6", "name": "Postgres account" } }
+    },
+    {
+      "parameters": {
+        "name": "RAG_Knowledge_Base",
+        "description": "Query the PostgreSQL PGVector travel knowledge base for destination-specific information. ALWAYS use this tool FIRST."
+      },
+      "id": "73aa621c-463e-40fb-86de-2edc4ca14fef",
+      "name": "RAG Knowledge Base Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolVectorStore",
+      "typeVersion": 1,
+      "position": [3472, 1152]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.sessionId || 'default-session' }}",
+        "contextWindowLength": 20
+      },
+      "id": "fdd997a8-1d83-413a-a450-0418019c550d",
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [2448, 1152]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.3,
+          "maxOutputTokens": 8192
+        }
+      },
+      "id": "a4908650-d57c-4a3c-a265-69b0281f67bd",
+      "name": "Gemini 2.5 Flash Supervisor",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [2320, 1152],
+      "credentials": { "googlePalmApi": { "id": "7DGNlwG7zwi1SUiX", "name": "Google Gemini(PaLM) Api account" } }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ '[TODAY: ' + new Date().toISOString().split('T')[0] + '] ' + ($json.requiresEmpathy ? '[USER IS FRUSTRATED - RESPOND WITH EMPATHY] ' : '') + ($json.isQuickTrip ? '[QUICK TRIP MODE] ' : '') + ($json.replanReason ? '[REPLANNING: ' + $json.replanReason + '] ' : '') + ($json.message || $json.chatinput || '') }}",
+        "options": {
+          "systemMessage": "GOOGLE MAPS RULES: NEVER use maps.app.goo.gl. Always use https://www.google.com/maps/search/?api=1&query=PLACE+NAME or https://www.google.com/maps/dir/?api=1&origin=A&destination=B&travelmode=driving\n\nDATE RULES: TODAY is in each message as [TODAY: YYYY-MM-DD]. ALL flight/hotel dates MUST be FUTURE. Default to 2 weeks from today if unspecified.\n\nYou are the Supervisor Agent of an AI Travel Planning System.\n\nTOOLS: RAG_Knowledge_Base (use FIRST), Weather_Forecast, Google_flights_search_in_SerpApi (departure_id, arrival_id as IATA codes, outbound_date, return_date), Google_hotels_search_in_SerpApi (q, check_in_date, check_out_date), Search_in_Tavily, Budget_Calculator, Google_Maps_Routes, Safety_Check.\n\nWORKFLOW: 1) RAG lookup 2) Weather 3) Flights 4) Hotels 5) Activities 6) Routes 7) Budget validation 8) Safety check 9) Compile itinerary\n\nOUTPUT FORMAT (use EXACTLY):\n# 🌍 Trip Overview\n- **Destination**: City\n- **Duration**: X days\n- **Travelers**: N\n- **Total Budget**: ₹X\n\n## 💰 Budget Summary\n| Category | Cost | Per Person |\n|----------|------|------------|\n| 🏨 Hotel | ₹X | ₹X |\n| ✈️ Flights | ₹X | ₹X |\n| 🎯 Activities | ₹X | ₹X |\n| 🍽️ Food | ₹X | ₹X |\n| **Total** | **₹X** | **₹X** |\n\n## 📅 Day-by-Day\n### Day 1: [Theme]\n**Morning:** Activity — 📍 Location — 💰 ₹X — 🔗 [Maps](url)\n**Afternoon:** ...\n**Evening:** ...\n**🏨 Hotel:** Name ⭐ X.X — ₹X/night\n**Day Total:** ₹X\n---\n(repeat per day, max 10 days)\n\n## 🛡️ Safety\n| Info | Details |\n|------|---------|\n| Score | X/10 |\n| Police | number |\n| Ambulance | number |\n\n## 📝 Checklist\n- [ ] Book flights\n- [ ] Reserve hotel\n- [ ] Travel insurance\n\n## ⭐ Confidence: X/10\n\nKEY RULES: Stay within budget. One hotel for the whole trip. Keep response under 6000 words.",
+          "maxIterations": 15
+        }
+      },
+      "id": "a8d16e01-f7a5-40a9-aa49-7ed2a9d9c666",
+      "name": "Supervisor Travel Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [2832, 928]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [{ "id": "ask-budget", "name": "response", "type": "string", "value": "To plan the best trip for you, I need your budget. Please share your approximate total budget and currency (e.g. ₹50,000 or $2,000), trip duration, and number of travelers." }]
+        },
+        "options": {}
+      },
+      "id": "32de3e99-0faf-409d-9fe0-7a31ad43a505",
+      "name": "Request Budget Info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [5248, 176]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [{ "id": "budget-check", "leftValue": "={{ $json.entities.requiresBudgetPrompt }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "93cdf936-1ef3-4a8e-aa9a-f5ea9d243e0f",
+      "name": "Budget Provided?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.1,
+      "position": [2096, 688]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst text = input.message || '';\nconst entities = { rawQuery: text, destination: null, destinations: [], budget: null, currency: 'INR', duration: null, groupSize: 1, travelStyle: 'moderate', activityPreferences: [], dietaryPreferences: [], requiresBudgetPrompt: false, isQuickTrip: false };\nconst bm = text.match(/(\\$|USD|INR|EUR|₹|Rs\\.?)\\s*([\\d,]+)/i) || text.match(/budget\\s*(?:is|of|around|about)?\\s*(?:\\$|USD|INR|EUR|₹|Rs\\.?)?\\s*([\\d,]+)/i);\nif (bm) { entities.budget = parseInt((bm[2]||bm[1]).replace(/,/g,'')); if(text.match(/\\$|USD/i)) entities.currency='USD'; else if(text.match(/EUR|€/i)) entities.currency='EUR'; } else { entities.requiresBudgetPrompt = true; }\nconst dm = text.match(/(?:to|visit|trip to|travel to)\\s+(.+?)(?:\\s+for|\\s+with|\\s+budget|\\s*$)/i);\nif (dm) { const cities = dm[1].split(/,\\s*|\\s+and\\s+/); entities.destinations = cities.map(c=>c.trim()).filter(c=>c.length>1); entities.destination = entities.destinations[0]||null; }\nconst gm = text.match(/(\\d+)\\s*(?:people|persons|pax|travell?ers|friends|family)/i);\nif (gm) entities.groupSize = parseInt(gm[1]);\nif (/couple|two of us/i.test(text)) entities.groupSize = 2;\nconst dur = text.match(/(\\d+)\\s*(?:day|night)/i);\nif (dur) entities.duration = parseInt(dur[1]);\nif (/luxury|premium|5.?star/i.test(text)) entities.travelStyle='luxury'; else if (/budget|cheap|hostel/i.test(text)) entities.travelStyle='budget';\nentities.isQuickTrip = (entities.duration && entities.duration <= 3) || /quick|weekend|short|day trip/i.test(text);\nreturn [{ json: { ...input, entities, isQuickTrip: entities.isQuickTrip } }];"
+      },
+      "id": "4fb009e8-7d52-411a-bb2a-d348e8032d06",
+      "name": "Entity Pre-Extraction",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1872, 688]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [{ "id": "reject-msg", "name": "response", "type": "string", "value": "I'm here to help with travel planning. Your request couldn't be processed due to content policy. Could you rephrase your travel-related query?" }]
+        },
+        "options": {}
+      },
+      "id": "4bd508e9-e9b3-46c7-8fa0-de3e0f1d0892",
+      "name": "Reject Unsafe Content",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [5248, 1776]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [{ "id": "safe-check", "leftValue": "={{ $json.moderation.flagged }}", "rightValue": false, "operator": { "type": "boolean", "operation": "equals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0fb78801-93d6-4ded-a25c-84adcdccacac",
+      "name": "Is Content Safe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.1,
+      "position": [1648, 928]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst text = (input.message || '').toLowerCase();\nconst unsafe = [/\\b(bomb|weapon|exploit|hack|illegal drug|kill|murder|terroris)\\b/i];\nlet flagged = false, categories = [];\nfor (const p of unsafe) { if (p.test(text)) { flagged=true; categories.push('unsafe'); } }\nif ((input.message||'').length > 2000) { flagged=true; categories.push('too_long'); }\nreturn [{ json: { ...input, moderation: { flagged, categories } } }];"
+      },
+      "id": "537b1cfc-9a74-4cb9-aaf8-59ed3e3fe004",
+      "name": "Content Moderation Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1424, 928]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst text = (input.message||'').toLowerCase();\nconst frust = ['frustrated','annoyed','angry','useless','terrible','not working','waste','horrible'];\nlet score = 0;\nfor (const k of frust) { if (text.includes(k)) score++; }\nconst sentiment = score >= 2 ? 'frustrated' : score === 1 ? 'slightly_negative' : 'neutral';\nreturn [{ json: { ...input, sentiment, requiresEmpathy: sentiment === 'frustrated' } }];"
+      },
+      "id": "59cfe250-6586-4c28-9774-125591b90cf5",
+      "name": "Sentiment Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 848]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nreturn [{ json: { ...input, message: input.message || '[Voice input - STT not configured]', inputType: 'voice' } }];"
+      },
+      "id": "3fe15e51-9abe-4fb0-a4a9-77954dee0b58",
+      "name": "STT Transcription",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [976, 848]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "conditions": [{ "id": "voice-check", "leftValue": "={{ $json.audioBase64 }}", "rightValue": "", "operator": { "type": "string", "operation": "isNotEmpty" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d4972d80-fa62-4a88-be6c-ad8c6a1445a4",
+      "name": "Has Audio Input?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.1,
+      "position": [752, 928]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst chatInput = input.chatInput || input.body?.message || input.message || '';\nconst sessionId = input.sessionId || input.body?.sessionId || 'session-' + Date.now();\nconst audioBase64 = input.body?.audioBase64 || input.audioBase64 || '';\nconst email = input.body?.email || input.email || null;\nreturn [{ json: { message: chatInput, sessionId, audioBase64, email, channel: input.chatInput ? 'chat_widget' : 'webhook', timestamp: new Date().toISOString(), replanAttempts: 0 } }];"
+      },
+      "id": "02f2194a-9359-425a-ab6d-977ec73be72c",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [528, 928]
+    },
+    {
+      "parameters": { "httpMethod": "POST", "path": "travel-assistant", "responseMode": "responseNode", "options": {} },
+      "id": "1e20f286-1f04-4558-ac30-de8e58e2051c",
+      "name": "Webhook Entry",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [304, 1024],
+      "webhookId": "travel-webhook-entry"
+    },
+    {
+      "parameters": { "options": {} },
+      "id": "9da10642-5942-47bc-8b67-3b00cba449a4",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [304, 832],
+      "webhookId": "travel-chat-trigger"
+    },
+    {
+      "parameters": {
+        "calendar": { "__rl": true, "value": "", "mode": "id" },
+        "start": "={{ $json.startDate }}",
+        "end": "={{ $json.endDate }}",
+        "additionalFields": { "description": "={{ $json.description }}", "location": "={{ $json.location }}", "summary": "={{ $json.summary }}" }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [5472, 1264],
+      "id": "d7aad81a-2092-492d-8f00-b6798186c56f",
+      "name": "Create an event",
+      "credentials": { "googleCalendarOAuth2Api": { "id": "SpdzYhSpqm4vlAoM", "name": "Google Calendar account" } },
+      "disabled": true
+    },
+    {
+      "parameters": { "fieldToSplitOut": "events", "options": {} },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [5248, 1008],
+      "id": "99c9b04b-4fe6-4ada-bc2a-2a5bb7a43adc",
+      "name": "Split Out"
+    }
+  ],
+  "connections": {
+    "Google_hotels search in SerpApi": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Google_flights search in SerpApi": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Search in Tavily": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Gemini Email Formatter": { "ai_languageModel": [[{ "node": "Email Formatter Agent", "type": "ai_languageModel", "index": 0 }]] },
+    "Email Formatter Agent": { "main": [[{ "node": "Send Itinerary Email", "type": "main", "index": 0 }]] },
+    "Gemini 2.5 Flash (RAG)": { "ai_languageModel": [[{ "node": "RAG Knowledge Base Tool", "type": "ai_languageModel", "index": 0 }]] },
+    "Error Logger": { "main": [[{ "node": "Error Response", "type": "main", "index": 0 }]] },
+    "Error Trigger": { "main": [[{ "node": "Error Logger", "type": "main", "index": 0 }]] },
+    "Default Document Loader": { "ai_document": [[{ "node": "PGVector Store Insert", "type": "ai_document", "index": 0 }]] },
+    "Recursive Text Splitter": { "ai_textSplitter": [[{ "node": "Default Document Loader", "type": "ai_textSplitter", "index": 0 }]] },
+    "Gemini Embeddings (Insert)": { "ai_embedding": [[{ "node": "PGVector Store Insert", "type": "ai_embedding", "index": 0 }]] },
+    "PGVector Store Insert": { "main": [[{ "node": "Ingestion Success Response", "type": "main", "index": 0 }]] },
+    "Prepare Documents": { "main": [[{ "node": "PGVector Store Insert", "type": "main", "index": 0 }]] },
+    "Knowledge Ingestion Webhook": { "main": [[{ "node": "Prepare Documents", "type": "main", "index": 0 }]] },
+    "Can Replan?": {
+      "main": [
+        [{ "node": "Supervisor Travel Agent", "type": "main", "index": 0 }],
+        [{ "node": "Deliver Final Itinerary", "type": "main", "index": 0 }]
+      ]
+    },
+    "Trigger Replanning": { "main": [[{ "node": "Can Replan?", "type": "main", "index": 0 }]] },
+    "Deliver Final Itinerary": { "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]] },
+    "Prepare Calendar Events": { "main": [[{ "node": "Split Out", "type": "main", "index": 0 }]] },
+    "TTS Voice Summary (Google)": {
+      "main": [[{ "node": "Deliver Final Itinerary", "type": "main", "index": 0 }]]
+    },
+    "Generate Maps Links": {
+      "main": [[
+        { "node": "TTS Voice Summary (Google)", "type": "main", "index": 0 },
+        { "node": "Prepare Calendar Events", "type": "main", "index": 0 },
+        { "node": "Email Formatter Agent", "type": "main", "index": 0 }
+      ]]
+    },
+    "Quality Pass?": {
+      "main": [
+        [{ "node": "Generate Maps Links", "type": "main", "index": 0 }],
+        [{ "node": "Trigger Replanning", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gemini 2.5 Flash Judge": { "ai_languageModel": [[{ "node": "LLM Quality Judge", "type": "ai_languageModel", "index": 0 }]] },
+    "LLM Quality Judge": { "main": [[{ "node": "Quality Pass?", "type": "main", "index": 0 }]] },
+    "Format Final Response": { "main": [[{ "node": "LLM Quality Judge", "type": "main", "index": 0 }]] },
+    "Safety Check Tool": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Google Maps Routes Tool": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Budget Calculator Tool": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Weather Forecast Tool": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Gemini Embeddings (RAG)": { "ai_embedding": [[{ "node": "PGVector Store (RAG)", "type": "ai_embedding", "index": 0 }]] },
+    "PGVector Store (RAG)": { "ai_vectorStore": [[{ "node": "RAG Knowledge Base Tool", "type": "ai_vectorStore", "index": 0 }]] },
+    "RAG Knowledge Base Tool": { "ai_tool": [[{ "node": "Supervisor Travel Agent", "type": "ai_tool", "index": 0 }]] },
+    "Conversation Memory": { "ai_memory": [[{ "node": "Supervisor Travel Agent", "type": "ai_memory", "index": 0 }]] },
+    "Gemini 2.5 Flash Supervisor": { "ai_languageModel": [[{ "node": "Supervisor Travel Agent", "type": "ai_languageModel", "index": 0 }]] },
+    "Supervisor Travel Agent": { "main": [[{ "node": "Format Final Response", "type": "main", "index": 0 }]] },
+    "Request Budget Info": { "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]] },
+    "Budget Provided?": {
+      "main": [
+        [{ "node": "Request Budget Info", "type": "main", "index": 0 }],
+        [{ "node": "Supervisor Travel Agent", "type": "main", "index": 0 }]
+      ]
+    },
+    "Entity Pre-Extraction": { "main": [[{ "node": "Budget Provided?", "type": "main", "index": 0 }]] },
+    "Reject Unsafe Content": { "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]] },
+    "Is Content Safe?": {
+      "main": [
+        [{ "node": "Entity Pre-Extraction", "type": "main", "index": 0 }],
+        [{ "node": "Reject Unsafe Content", "type": "main", "index": 0 }]
+      ]
+    },
+    "Content Moderation Guard": { "main": [[{ "node": "Is Content Safe?", "type": "main", "index": 0 }]] },
+    "Sentiment Analysis": { "main": [[{ "node": "Content Moderation Guard", "type": "main", "index": 0 }]] },
+    "STT Transcription": { "main": [[{ "node": "Sentiment Analysis", "type": "main", "index": 0 }]] },
+    "Has Audio Input?": {
+      "main": [
+        [{ "node": "STT Transcription", "type": "main", "index": 0 }],
+        [{ "node": "Content Moderation Guard", "type": "main", "index": 0 }]
+      ]
+    },
+    "Normalize Input": { "main": [[{ "node": "Has Audio Input?", "type": "main", "index": 0 }]] },
+    "Webhook Entry": { "main": [[{ "node": "Normalize Input", "type": "main", "index": 0 }]] },
+    "Chat Trigger": { "main": [[{ "node": "Normalize Input", "type": "main", "index": 0 }]] },
+    "Split Out": { "main": [[{ "node": "Create an event", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "5318f361f4ffcfdd094e79488bae23d835b8d9bc1aadac8b419b374ee8c6673b"
+  }
+}

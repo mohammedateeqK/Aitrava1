@@ -1,0 +1,378 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:inherit}
+.wrap{padding:1.5rem 0}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.title{font-size:18px;font-weight:500;color:var(--color-text-primary)}
+.badge{font-size:11px;background:var(--color-background-success);color:var(--color-text-success);padding:3px 10px;border-radius:20px}
+.section{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);margin-bottom:12px;overflow:hidden}
+.sec-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;cursor:pointer;user-select:none;border-bottom:0.5px solid var(--color-border-tertiary)}
+.sec-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--color-text-primary)}
+.sec-title i{font-size:16px;color:var(--color-text-secondary)}
+.sec-body{padding:14px 16px;font-size:13px;line-height:1.7;color:var(--color-text-secondary)}
+.sec-body pre{background:var(--color-background-tertiary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:12px;font-size:12px;font-family:monospace;overflow-x:auto;white-space:pre-wrap;color:var(--color-text-primary);margin:8px 0}
+.sec-body ul{padding-left:1.2rem;margin:6px 0}
+.sec-body li{margin-bottom:4px}
+.sec-body strong{font-weight:500;color:var(--color-text-primary)}
+.chevron{font-size:14px;color:var(--color-text-secondary);transition:transform .2s}
+.chevron.open{transform:rotate(180deg)}
+.copy-btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:8px 16px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:transparent;cursor:pointer;color:var(--color-text-primary)}
+.copy-btn:hover{background:var(--color-background-secondary)}
+.copy-btn i{font-size:15px}
+.prompt-box{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:16px;font-size:12px;line-height:1.8;font-family:monospace;color:var(--color-text-primary);white-space:pre-wrap;max-height:400px;overflow-y:auto;margin-top:8px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;margin:2px 3px 2px 0;background:var(--color-background-info);color:var(--color-text-info)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+</style>
+
+<div class="wrap">
+  <div class="header">
+    <div class="title">OrchTravelAI — Frontend Integration Prompt</div>
+    <button class="copy-btn" onclick="copyAll()"><i class="ti ti-copy" aria-hidden="true"></i> Copy full prompt</button>
+  </div>
+
+  <div class="section">
+    <div class="sec-header" onclick="toggle(this)">
+      <div class="sec-title"><i class="ti ti-layout-dashboard" aria-hidden="true"></i> Project overview</div>
+      <i class="ti ti-chevron-down chevron open" aria-hidden="true"></i>
+    </div>
+    <div class="sec-body" style="display:block">
+      <ul>
+        <li>React + Tailwind single-page app (or plain HTML/CSS/JS — your choice)</li>
+        <li>Connects to the n8n webhook: <strong>POST /webhook/travel-assistant</strong></li>
+        <li>Secondary webhooks: <strong>/webhook/calendar-sync</strong> &amp; <strong>/webhook/price-watch</strong></li>
+        <li>Renders the full itinerary JSON response as a polished travel plan UI</li>
+        <li>Supports voice input, budget entry, group size, and cabin class</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-header" onclick="toggle(this)">
+      <div class="sec-title"><i class="ti ti-terminal-2" aria-hidden="true"></i> The complete prompt</div>
+      <i class="ti ti-chevron-down chevron open" aria-hidden="true"></i>
+    </div>
+    <div class="sec-body" style="display:block">
+      <div class="row">
+        <span class="tag">React</span><span class="tag">Webhook integration</span><span class="tag">Voice input</span><span class="tag">Itinerary UI</span><span class="tag">Price watch</span><span class="tag">Calendar sync</span>
+      </div>
+      <div class="prompt-box" id="fullPrompt">Build a complete travel planning frontend that integrates with the OrchTravelAI n8n backend workflow via webhooks.
+
+---
+
+## BACKEND ENDPOINTS
+
+Base URL: https://n8n-68173140252.europe-west1.run.app
+
+1. POST /webhook/travel-assistant  — Main planning endpoint
+2. GET  /webhook/calendar-sync?tripId=&email=  — Google Calendar sync
+3. POST /webhook/price-watch  — Flight price alert registration
+
+---
+
+## PAGES / SCREENS
+
+### 1. TRIP PLANNER FORM (homepage)
+
+Create a visually rich trip planner form with these fields:
+
+- **Message / request** (large textarea, placeholder: "Plan a 5-day trip to Goa from Delhi with ₹30,000 budget for 2 people")
+- **Origin city** (text input, optional — extracted from message if not provided)
+- **Destination city** (text input, optional — extracted from message if not provided)
+- **Budget** (number input with currency selector: INR / USD / EUR / GBP)
+- **Number of days** (number input, 1–30)
+- **Group size** (stepper: 1–20 people)
+- **Cabin class** (select: Economy / Business / First)
+- **Travel style** (pill toggles: Standard / Budget / Luxury / Adventure / Family / Romantic)
+- **Email** (for receiving the itinerary)
+- **Voice input button** (record mic → base64 → send as audioBase64 field)
+- **Submit button** labeled "Plan My Trip"
+
+On submit, POST this JSON to /webhook/travel-assistant:
+{
+  "message": "<textarea value>",
+  "originCity": "<origin field>",
+  "budget": <number>,
+  "days": <number>,
+  "groupSize": <number>,
+  "cabinClass": "<economy|business|first>",
+  "email": "<email>",
+  "audioBase64": "<base64 string or null>"
+}
+
+Show a loading state with animated steps:
+- "Analyzing your request..."
+- "Checking weather & safety..."
+- "Searching hotels & flights..."
+- "Building your itinerary..."
+- "Running quality checks..."
+
+---
+
+### 2. ITINERARY RESULTS PAGE
+
+After the API returns, display the itinerary using this response structure:
+
+response.itinerary = {
+  destination: ["Goa"],
+  startDate: "2025-06-01",
+  endDate: "2025-06-05",
+  currency: "INR",
+  totalBudget: 30000,
+  travelStyle: "standard",
+  groupSize: 2,
+  flightInfo: [{ airline, flightNumber, departure, arrival, departureTime, arrivalTime, duration, price }],
+  days: [{
+    dayNumber, date, theme, weather: { condition, tempC, rain },
+    activities: [{ name, startTime, endTime, address, cost, description, googleMapsLink }],
+    meals: [{ type, restaurant, estimatedCost }],
+    hotel: { name, address, rating, pricePerNight },
+    dailyCost
+  }],
+  safetyInfo: { score, advisories },
+  budgetSummary: { breakdown: { accommodation: {total, perDay, perPersonPerDay}, food, transport, activities, misc } },
+  purchasingPower: { rateSummary, dailySurvivalCost: {amount, currency}, basket: {coffee, mealMidRange, ...} },
+  localInsights: { hiddenGems: [{ title, snippet }] },
+  confidenceScore
+}
+
+**Layout sections to render:**
+
+A) HERO HEADER
+- Destination name (large), dates, group size, travel style badge
+- Confidence score as a circular progress ring
+- "Email sent!" confirmation banner
+
+B) FLIGHT CARD
+- Airline + flight number, route (origin → destination)
+- Departure/arrival times, duration
+- Price highlighted
+
+C) BUDGET OVERVIEW
+- Donut chart showing breakdown by category (accommodation, food, transport, activities, misc)
+- Summary table: Total / Per Day / Per Person Per Day
+- Alert banner if budget utilization > 95%
+
+D) DAY-BY-DAY TIMELINE
+For each day, render a card with:
+- Day number + date + theme as header
+- Weather pill (condition icon + temp + rain warning if rain=true)
+- Activity timeline (vertical timeline layout):
+  * Activity name + time range
+  * Address with Google Maps icon link
+  * Cost badge
+  * Description in muted text
+- Meals section: breakfast / lunch / dinner as horizontal chips
+- Hotel card at bottom: name, rating stars, price per night, address
+
+E) SAFETY PANEL
+- Safety score 1–10 as a colored gauge (green 8-10, amber 5-7, red 1-4)
+- Advisory list with warning icons
+- Emergency numbers
+
+F) PURCHASING POWER TABLE
+- Exchange rate summary
+- Daily survival cost
+- Basket items (coffee, meal, beer, bus) with USD and local currency columns
+
+G) LOCAL INSIGHTS
+- Hidden gems list with location pin icons
+
+H) ACTION BUTTONS ROW
+- "Sync to Google Calendar" → open /webhook/calendar-sync?tripId=&email=
+- "Watch Flight Price" → open price watch modal (see below)
+- "Download PDF" → link to PDF URL if available
+- "Share" → copy link to clipboard
+
+---
+
+### 3. PRICE WATCH MODAL
+
+Triggered from "Watch Flight Price" button. Form fields:
+- Origin IATA (e.g. DEL)
+- Destination IATA (e.g. GOI)
+- Travel date (date picker)
+- Target price (number — alert me when below this)
+- Currency
+- Email
+
+On submit POST to /webhook/price-watch:
+{
+  "origin": "DEL",
+  "destination": "GOI",
+  "date": "2025-06-01",
+  "targetPrice": 3000,
+  "currency": "INR",
+  "userEmail": "user@example.com",
+  "checkCount": 0,
+  "maxChecks": 14
+}
+
+Show success: "Price watch activated! You'll be emailed when the fare drops below your target."
+
+---
+
+### 4. ERROR STATES
+
+Handle these API error cases:
+- missing_destination → show inline tip: "Please include a destination, e.g. 'trip to Manali'"
+- needs_input (budget missing) → show budget prompt inline instead of full form
+- blocked → show: "I can only help with travel planning. Please rephrase."
+- Network error / timeout → retry button + "The AI is taking longer than usual. Try again."
+
+---
+
+## DESIGN REQUIREMENTS
+
+- **Color palette**: Indigo/violet primary, amber accents, teal for success states
+- **Font**: Inter or system sans-serif
+- **Cards**: white bg, subtle shadow, 12px radius
+- **Mobile-first responsive**: single column on mobile, 2-col on tablet, 3-col on desktop
+- **Animations**: Skeleton loading cards, smooth accordion opens, activity timeline fade-in
+- **Dark mode support**
+- **Accessibility**: ARIA labels on all interactive elements, keyboard navigable
+
+---
+
+## VOICE INPUT IMPLEMENTATION
+
+```javascript
+async function startRecording() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+  const chunks = [];
+  mediaRecorder.ondataavailable = e => chunks.push(e.data);
+  mediaRecorder.onstop = async () => {
+    const blob = new Blob(chunks, { type: 'audio/webm' });
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result; // includes "data:audio/webm;base64,..."
+      setAudioBase64(base64);
+    };
+    reader.readAsDataURL(blob);
+  };
+  mediaRecorder.start();
+  return mediaRecorder; // call .stop() to finish
+}
+```
+
+---
+
+## API CALL IMPLEMENTATION
+
+```javascript
+async function planTrip(formData) {
+  const res = await fetch('https://n8n-68173140252.europe-west1.run.app/webhook/travel-assistant', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: formData.message,
+      originCity: formData.origin || null,
+      budget: Number(formData.budget),
+      days: Number(formData.days),
+      groupSize: Number(formData.groupSize),
+      cabinClass: formData.cabinClass,
+      email: formData.email,
+      audioBase64: formData.audioBase64 || null
+    })
+  });
+  const data = await res.json();
+  // data.status === 'success' → data.itinerary, data.tripId, data.confidenceScore
+  // data.status === 'needs_input' → show budget prompt
+  // data.status === 'blocked' → show blocked message
+  return data;
+}
+```
+
+---
+
+## TECH STACK RECOMMENDATION
+
+- React 18 + Vite
+- Tailwind CSS
+- Recharts (for donut/budget chart)
+- Framer Motion (for animations)
+- React Hook Form (for form validation)
+- date-fns (for date formatting)
+
+OR plain HTML + vanilla JS + Chart.js if keeping it simple.
+
+---
+
+## FILE STRUCTURE
+
+src/
+  components/
+    PlannerForm.jsx       — Main input form
+    LoadingSteps.jsx      — Animated loading state
+    ItineraryHero.jsx     — Destination header + confidence
+    FlightCard.jsx        — Flight info display
+    BudgetChart.jsx       — Donut chart + breakdown table
+    DayCard.jsx           — Single day timeline card
+    SafetyPanel.jsx       — Safety score + advisories
+    PurchasingPower.jsx   — Exchange rate basket table
+    LocalInsights.jsx     — Hidden gems list
+    ActionButtons.jsx     — Calendar / Price watch / PDF buttons
+    PriceWatchModal.jsx   — Price alert registration form
+  hooks/
+    useTripPlanner.js     — API call + state management
+    useVoiceRecorder.js   — MediaRecorder abstraction
+  App.jsx
+  main.jsx</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-header" onclick="toggle(this)">
+      <div class="sec-title"><i class="ti ti-link" aria-hidden="true"></i> Webhook quick reference</div>
+      <i class="ti ti-chevron-down chevron" aria-hidden="true"></i>
+    </div>
+    <div class="sec-body" style="display:none">
+      <pre>POST /webhook/travel-assistant
+Body: { message, originCity, budget, days, groupSize, cabinClass, email, audioBase64 }
+Response: { status, tripId, itinerary, confidenceScore, emailSent, pdfUrl, audioAvailable }
+
+GET /webhook/calendar-sync?tripId=XXX&amp;email=user@example.com
+Response: HTML confirmation page
+
+POST /webhook/price-watch
+Body: { origin, destination, date, targetPrice, currency, userEmail, checkCount, maxChecks }
+Response: { status: "watching", message: "..." }</pre>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="sec-header" onclick="toggle(this)">
+      <div class="sec-title"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Error response handling</div>
+      <i class="ti ti-chevron-down chevron" aria-hidden="true"></i>
+    </div>
+    <div class="sec-body" style="display:none">
+      <ul>
+        <li><strong>status: "blocked"</strong> — Show moderation message, clear form</li>
+        <li><strong>status: "needs_input"</strong> — Show inline budget input prompt</li>
+        <li><strong>error: "missing_destination"</strong> — Inline tip to add destination</li>
+        <li><strong>Network timeout</strong> — Retry button (the agent can take 30–60s)</li>
+        <li><strong>confidenceScore &lt; 60</strong> — Show quality warning banner</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function toggle(header){
+  const body=header.nextElementSibling;
+  const chev=header.querySelector('.chevron');
+  const open=body.style.display!=='none';
+  body.style.display=open?'none':'block';
+  chev.classList.toggle('open',!open);
+}
+function copyAll(){
+  const text=document.getElementById('fullPrompt').innerText;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.querySelector('.copy-btn');
+    btn.innerHTML='<i class="ti ti-check" aria-hidden="true"></i> Copied!';
+    setTimeout(()=>{btn.innerHTML='<i class="ti ti-copy" aria-hidden="true"></i> Copy full prompt';},2000);
+  });
+}
+</script>

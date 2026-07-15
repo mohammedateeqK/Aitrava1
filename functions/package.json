@@ -1,0 +1,19 @@
+{
+  "name": "functions",
+  "description": "Firebase Cloud Functions proxy for OrchTravelAI",
+  "scripts": {
+    "build": "tsc",
+    "serve": "firebase emulators:start --only functions"
+  },
+  "engines": {
+    "node": "20"
+  },
+  "main": "lib/index.js",
+  "dependencies": {
+    "firebase-functions": "^6.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  },
+  "private": true
+}
